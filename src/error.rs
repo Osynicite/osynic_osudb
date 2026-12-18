@@ -46,6 +46,7 @@ pub enum ErrorKind {
     IoError(std::io::Error),
     ParseError(NomErrorKind),
     ParseIncomplete(Needed),
+    TrailingBytes(usize),
 }
 
 impl From<liblzma::stream::Error> for Error {
@@ -77,6 +78,9 @@ impl std::fmt::Display for ErrorKind {
             ErrorKind::IoError(e) => write!(f, "IO error: {e}"),
             ErrorKind::ParseError(e) => write!(f, "Parse error: {e:?}"),
             ErrorKind::ParseIncomplete(needed) => write!(f, "Parse incomplete: {needed:?}"),
+            ErrorKind::TrailingBytes(count) => {
+                write!(f, "Parse error: {count} trailing bytes were not consumed")
+            }
         }
     }
 }
@@ -88,6 +92,9 @@ impl std::fmt::Debug for ErrorKind {
             ErrorKind::IoError(e) => write!(f, "IO error: {e}"),
             ErrorKind::ParseError(e) => write!(f, "Parse error: {e:?}"),
             ErrorKind::ParseIncomplete(needed) => write!(f, "Parse incomplete: {needed:?}"),
+            ErrorKind::TrailingBytes(count) => {
+                write!(f, "Parse error: {count} trailing bytes were not consumed")
+            }
         }
     }
 }

@@ -30,11 +30,11 @@ impl StandardButtonSet {
         StandardButtonSet::from_bits(0)
     }
     pub fn is_down(&self, button: StandardButton) -> bool {
-        self.bits().bit(button.raw())
+        self.bits().test_bit(button.raw())
     }
     pub fn set_down(&self, button: StandardButton, is_down: bool) -> StandardButtonSet {
         let mut bits = self.bits();
-        bits.set_bit(button.raw(), is_down);
+        bits.assign_bit(button.raw(), is_down);
         StandardButtonSet::from_bits(bits)
     }
     pub fn press(&self, button: StandardButton) -> StandardButtonSet {
@@ -58,11 +58,11 @@ impl ManiaButtonSet {
         ManiaButtonSet::from_bits(0)
     }
     pub fn is_down(&self, button: u32) -> bool {
-        self.bits().bit(button)
+        self.bits().test_bit(button)
     }
     pub fn set_down(&self, button: u32, is_down: bool) -> ManiaButtonSet {
         let mut bits = self.bits();
-        bits.set_bit(button, is_down);
+        bits.assign_bit(button, is_down);
         ManiaButtonSet::from_bits(bits)
     }
     pub fn press(&self, button: u32) -> ManiaButtonSet {

@@ -93,11 +93,11 @@ impl ModSet {
         ModSet::from_bits(0)
     }
     pub fn contains(&self, m: Mod) -> bool {
-        self.bits().bit(m.raw() as u32)
+        self.bits().test_bit(m.raw() as u32)
     }
     pub fn set(&self, m: Mod, include: bool) -> ModSet {
         let mut bits = self.bits();
-        bits.set_bit(m.raw() as u32, include);
+        bits.assign_bit(m.raw() as u32, include);
         ModSet::from_bits(bits)
     }
     pub fn with(&self, m: Mod) -> ModSet {

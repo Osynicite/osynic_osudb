@@ -127,7 +127,7 @@ writer!(usize [this,out] {
         let mut byte=this as u8;
         this>>=7;
         let continues={this!=0};
-        byte.set_bit(7, continues);
+        byte.assign_bit(7, continues);
         byte.wr(out)?;
         if !continues {break}
     }
@@ -296,8 +296,6 @@ writer!(Vec<(ModSet,f64)> [this,out,version: u32] {
 writer!((ModSet,f64) [this,out,version: u32] {
     0x08_u8.wr(out)?;
     this.0.bits().wr(out)?;
-    0x0d_u8.wr(out)?;
-    this.1.wr(out)?;
 
     if version < CHANGE_20250107 {
         0x0d_u8.wr(out)?;
