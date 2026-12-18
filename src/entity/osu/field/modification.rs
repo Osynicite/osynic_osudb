@@ -3,7 +3,6 @@ use crate::io::bit::Bit;
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(feature = "export", derive(tsify::Tsify))]
-#[cfg_attr(feature = "export", tsify(into_wasm_abi, from_wasm_abi))]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum Mod {
@@ -79,7 +78,6 @@ impl Mod {
 }
 
 #[cfg_attr(feature = "export", derive(tsify::Tsify))]
-#[cfg_attr(feature = "export", tsify(into_wasm_abi, from_wasm_abi))]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ModSet(pub u32);
 impl ModSet {
@@ -93,11 +91,11 @@ impl ModSet {
         ModSet::from_bits(0)
     }
     pub fn contains(&self, m: Mod) -> bool {
-        self.bits().bit(m.raw() as u32)
+        self.bits().test_bit(m.raw() as u32)
     }
     pub fn set(&self, m: Mod, include: bool) -> ModSet {
         let mut bits = self.bits();
-        bits.set_bit(m.raw() as u32, include);
+        bits.assign_bit(m.raw() as u32, include);
         ModSet::from_bits(bits)
     }
     pub fn with(&self, m: Mod) -> ModSet {

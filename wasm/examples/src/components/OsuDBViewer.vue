@@ -81,7 +81,7 @@
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-2">
                     <Star class="w-4 h-4 text-yellow-400" />
-                    <span class="text-white">{{ beatmap.difficulty_name || 'N/A' }}</span>
+                    <span class="text-white">{{ starRating(beatmap) }}</span>
                   </div>
                 </td>
               </tr>
@@ -96,13 +96,19 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Database, User, Hash, Music, Folder, ChevronDown, Star } from 'lucide-vue-next'
-import type { OsuDB } from '@osynicite/osynic-osudb'
+import type { Beatmap, OsuDB } from '@osynicite/osynic-osudb'
 
 const props = defineProps<{
   data: OsuDB
 }>()
 
 const showAllBeatmaps = ref(false)
+
+const starRating = (beatmap: Beatmap): string => {
+  const ratings = beatmap.std_ratings ?? []
+  const rating = ratings.find(([mods]) => mods === 0) ?? ratings[0]
+  return rating ? rating[1].toFixed(2) : 'N/A'
+}
 
 const displayedBeatmaps = computed(() => {
   if (!props.data.beatmaps) return []

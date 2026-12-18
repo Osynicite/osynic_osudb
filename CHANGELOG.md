@@ -1,5 +1,28 @@
 # Change Log
 
+## Unreleased
+
+### Fixed
+
+- 修复 `OsuDB` 星数写入重复标签/值的问题，覆盖 `20250107` 前后的格式分支，并保证谱面数据可以写后读回。
+- `from_bytes` 现在要求完整消费输入；截断文件、尾随数据和非法动作流会返回错误，不再静默忽略剩余数据。
+- 使用可检查的 ULEB128 解码并按剩余输入限制预分配，避免畸形长度字段触发的溢出或大额内存请求。
+- 清理过时的 `tsify` ABI 属性与 `Bit` helper 命名冲突，使 `clippy -D warnings` 通过。
+- 修正 WASM 生成类型：可空/非可空时间分别为 `string | null` / `string`，与实际 `toObject()` 输出一致。
+- 修复 WASM 示例的类型错误、星数列、总时长字段及不兼容的 Vite 插件；示例改为依赖本地生成的包。
+
+### Added
+
+- 离线测试套件：数据库与回放往返、版本分支、畸形输入、截断前缀、动作解析及位集合测试。
+- CI 新增全目标 Clippy、测试、WASM 目标检查与 Rust 1.85.0 MSRV 任务。
+- 重写中英文 README 与 WASM 文档，新增 `AGENTS.md`、`CONTRIBUTING.md`、Issue 表单与 PR 模板。
+- 同步根目录与 `wasm/` 的依赖锁文件。
+
+### Changed
+
+- `from_bytes` 开始拒绝尾随字节；如果原本依赖宽松解析，请改用低层 `io::read` 解析函数。
+- `io::bit::Bit` 的公开方法改为 `test_bit` / `assign_bit`，避免与未来标准库方法冲突。
+
 ## 0.0
 
 ### 0.0.11

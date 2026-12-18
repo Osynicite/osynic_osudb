@@ -64,7 +64,7 @@
                   :key="hashIndex"
                   class="bg-black/20 rounded px-2 py-1 font-mono text-xs text-gray-300 border border-white/10"
                 >
-                  {{ hash.substring(0, 8) }}...
+                  {{ hash?.substring(0, 8) ?? 'N/A' }}...
                 </div>
               </div>
               
@@ -96,9 +96,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { FolderOpen, Hash, Folder, Music, ChevronDown } from 'lucide-vue-next'
+import type { CollectionDB } from '@osynicite/osynic-osudb'
 
 defineProps<{
-  data: any
+  data: CollectionDB
 }>()
 
 const expandedCollections = ref(new Set<number>())

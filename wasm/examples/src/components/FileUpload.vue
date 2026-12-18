@@ -17,9 +17,8 @@
       @drop.prevent="handleDrop"
     >
       <input
-        ref="fileInput"
         type="file"
-        accept=".db,.osr"
+        accept=".db"
         @change="handleFileSelect"
         class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
       />
@@ -34,7 +33,7 @@
             Drop your file here or click to browse
           </h3>
           <p class="text-gray-300 text-sm">
-            Supports: osu!.db, scores.db, collection.db, replay files (.osr)
+            Supports: osu!.db, scores.db, collection.db
           </p>
         </div>
         
@@ -95,7 +94,6 @@ const emit = defineEmits<{
 const isDragging = ref(false)
 const isProcessing = ref(false)
 const selectedFile = ref<File | null>(null)
-const fileInput = ref<HTMLInputElement>()
 
 const handleDrop = (event: DragEvent) => {
   isDragging.value = false
@@ -139,7 +137,7 @@ const processFile = async (file: File) => {
       result = collectionDB.toObject()
       fileType = 'collectiondb'
     } else {
-      throw new Error('Unsupported file type. Please upload osu!.db, scores.db, collection.db, or .osr files.')
+      throw new Error('Unsupported file type. Please upload osu!.db, scores.db, or collection.db.')
     }
 
     emit('fileParsed', { type: fileType, data: result, fileName: file.name })

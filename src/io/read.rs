@@ -1,6 +1,6 @@
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use nom::{
-    Err as NomErr, IResult, Parser,
+    Err as NomErr, IResult, Needed, Parser,
     bytes::complete::{tag, take, take_while, take_while1},
     combinator::{cond, map, map_opt, map_res, opt},
     error::{Error as NomError, ErrorKind as NomErrorKind},
@@ -22,8 +22,7 @@ use crate::entity::scores::field::action::Action;
 use crate::entity::scores::field::replay::Replay;
 use crate::entity::scores::scores::Scores;
 use crate::entity::scores::scoresdb::ScoresDB;
-use crate::error::Result;
-use crate::io::bit::Bit;
+use crate::error::{Error, ErrorKind, Result};
 use crate::{CHANGE_20140609, CHANGE_20191106, CHANGE_20250107};
 
 pub use nom::number::complete::le_f32 as float;
@@ -35,7 +34,8 @@ pub use nom::number::complete::le_u64 as long;
 
 impl Replay {
     pub fn from_bytes(bytes: &[u8]) -> Result<Replay> {
-        replay(bytes, true).map(|(_rem, replay)| replay)
+        let (rem, replay) = replay(bytes, true)?;
+        ensure_consumed(rem, replay)
     }
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Replay> {
         Self::from_bytes(&std::fs::read(path)?)
@@ -44,7 +44,8 @@ impl Replay {
 
 impl ScoresDB {
     pub fn from_bytes(bytes: &[u8]) -> Result<ScoresDB> {
-        scores(bytes).map(|(_rem, scores)| scores)
+        let (rem, scores) = scores(bytes)?;
+        ensure_consumed(rem, scores)
     }
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<ScoresDB> {
         Self::from_bytes(&std::fs::read(path)?)
@@ -53,7 +54,7 @@ impl ScoresDB {
 
 impl CollectionDB {
     pub fn from_bytes(bytes: &[u8]) -> Result<CollectionDB> {
-        Ok(collections(bytes).map(|(_rem, collections)| collections)?)
+        finish(collections(bytes))
     }
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<CollectionDB> {
         Self::from_bytes(&std::fs::read(path)?)
@@ -62,7 +63,7 @@ impl CollectionDB {
 
 impl OsuDB {
     pub fn from_bytes(bytes: &[u8]) -> Result<OsuDB> {
-        Ok(osudb(bytes).map(|(_rem, osudb)| osudb)?)
+        finish(osudb(bytes))
     }
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<OsuDB> {
         Self::from_bytes(&std::fs::read(path)?)
@@ -72,7 +73,7 @@ impl OsuDB {
 pub fn scores(bytes: &[u8]) -> Result<(&[u8], ScoresDB)> {
     let (rem, version) = int(bytes)?;
     let (mut rem, len) = int(rem)?;
-    let mut beatmaps = Vec::with_capacity(len as usize);
+    let mut beatmaps = Vec::with_capacity(initial_capacity(len, rem.len()));
 
     for _ in 0..len {
         let (rem_, beatmap_scores) = beatmap_scores(rem)?;
@@ -88,7 +89,7 @@ pub fn scores(bytes: &[u8]) -> Result<(&[u8], ScoresDB)> {
 pub fn beatmap_scores(bytes: &[u8]) -> Result<(&[u8], Scores)> {
     let (rem, hash) = opt_string(bytes)?;
     let (mut rem, len) = int(rem)?;
-    let mut scores = Vec::with_capacity(len as usize);
+    let mut scores = Vec::with_capacity(initial_capacity(len, rem.len()));
 
     for _ in 0..len {
         let (rem_, replay) = replay(rem, false)?;
@@ -282,20 +283,26 @@ pub fn datetime_to_windows_ticks(datetime: &DateTime<Utc>) -> u64 {
 }
 
 pub fn uleb(bytes: &[u8]) -> IResult<&[u8], usize> {
-    let (rem, prelude) = take_while(|b: u8| b.bit(7))(bytes)?;
-    let (rem, finalizer) = byte(rem)?;
+    let mut value = 0usize;
+    let mut shift = 0u32;
 
-    let mut out = 0;
-    let mut offset = 0;
+    for (index, &byte) in bytes.iter().enumerate() {
+        let payload = usize::from(byte & 0x7f);
+        if shift >= usize::BITS || payload > (usize::MAX >> shift) {
+            return Err(NomErr::Failure(NomError::new(
+                bytes,
+                NomErrorKind::TooLarge,
+            )));
+        }
+        value |= payload << shift;
 
-    for byte in prelude {
-        out |= (byte.bit_range(0..7) as usize) << offset;
-        offset += 7;
+        if byte & 0x80 == 0 {
+            return Ok((&bytes[index + 1..], value));
+        }
+        shift = shift.saturating_add(7);
     }
 
-    out |= (finalizer as usize) << offset;
-
-    Ok((rem, out))
+    Err(NomErr::Incomplete(Needed::new(1)))
 }
 
 pub fn opt_string(bytes: &[u8]) -> IResult<&[u8], Option<String>> {
@@ -379,8 +386,8 @@ fn parse_replay_data(raw: Option<&[u8]>) -> Result<Option<Vec<Action>>> {
         let mut data = Vec::new();
         decoder.read_to_end(&mut data)?;
 
-        let actions = actions(&data)?.1;
-        return Ok(Some(actions));
+        let (rem, actions) = actions(&data)?;
+        return ensure_consumed(rem, actions).map(Some);
     }
     Ok(None)
 }
@@ -499,4 +506,21 @@ pub fn number_bytes(bytes: &[u8]) -> IResult<&[u8], &[u8]> {
 
 fn build_option<T>(is_none: bool, content: T) -> Option<T> {
     if is_none { None } else { Some(content) }
+}
+
+fn initial_capacity(declared_len: u32, remaining_bytes: usize) -> usize {
+    (declared_len as usize).min(remaining_bytes)
+}
+
+fn ensure_consumed<T>(remaining: &[u8], value: T) -> Result<T> {
+    if remaining.is_empty() {
+        Ok(value)
+    } else {
+        Err(Error::new(ErrorKind::TrailingBytes(remaining.len())))
+    }
+}
+
+fn finish<T>(result: IResult<&[u8], T>) -> Result<T> {
+    let (remaining, value) = result?;
+    ensure_consumed(remaining, value)
 }
