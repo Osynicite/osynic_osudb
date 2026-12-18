@@ -202,6 +202,16 @@ git ls-remote --tags origin refs/tags/v0.1.6
    的 workflow/environment 是否与 `publish.yml` / `release` 完全一致，再确认 Allowed
    actions 中已勾选 `Allow npm publish`。
 2. 从 `master` 重新手动触发同一个 `Publish release` workflow，version 仍填同一个，`dry_run=false`；
+   如果要恢复的是较早的发布提交（例如失败后 `master` 又合入了纯文档 PR），在干净且已同步的
+   `master` 上使用 `--commit <发布时的完整 40 位提交 SHA>`：
+
+   ```bash
+   node scripts/trigger-release.mjs 0.1.6 --live --commit <full-40-char-release-commit>
+   ```
+
+   或给 `gh workflow run` 加 `-f release_commit=<sha>`。该提交必须是 `master` 的祖先；workflow
+   会 checkout 该提交，重新按它的 Cargo / CHANGELOG 预检，并让 Tag 指向**原始发布提交**，
+   不会把部分完成的版本错标到后来的提交上。
 3. `preflight`/`publish` 中的 `scripts/release-status.mjs` 会查询两个 registry：
    - 已存在的 channel 会被跳过，不会重复发布；
    - 只对缺失的 channel 执行发布；

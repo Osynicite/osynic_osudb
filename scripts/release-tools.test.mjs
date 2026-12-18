@@ -5,6 +5,7 @@ import {
   NPM_PACKAGE_NAME,
   assertNpmPackageMetadata,
   assertStableVersion,
+  assertCommitSha,
   buildWorkflowRunArgs,
   compareStableVersions,
   extractReleaseNotes,
@@ -81,6 +82,7 @@ test("manual trigger defaults to dry-run and requires --live to publish", () => 
     live: false,
     dryRun: true,
     watch: false,
+    releaseCommit: "",
   });
   assert.deepEqual(parseTriggerArgs(["0.1.6", "--live", "--watch"]), {
     help: false,
@@ -88,6 +90,7 @@ test("manual trigger defaults to dry-run and requires --live to publish", () => 
     live: true,
     dryRun: false,
     watch: true,
+    releaseCommit: "",
   });
   assert.deepEqual(parseTriggerArgs(["--help"]), { help: true });
   assert.throws(() => parseTriggerArgs([]), /Missing release version/);
@@ -98,6 +101,7 @@ test("manual trigger defaults to dry-run and requires --live to publish", () => 
 });
 
 test("builds the gh workflow dispatch arguments from validated options", () => {
+  const resumeCommit = "ba756665ca5ffe4279e370586ab3dd141700d0c5";
   assert.deepEqual(
     buildWorkflowRunArgs({ version: "0.1.6", dryRun: true }),
     [
@@ -118,4 +122,19 @@ test("builds the gh workflow dispatch arguments from validated options", () => {
     buildWorkflowRunArgs({ version: "0.1.6", dryRun: false }).at(-1),
     "dry_run=false",
   );
+  assert.deepEqual(parseTriggerArgs(["0.1.6", "--commit", resumeCommit]), {
+    help: false,
+    version: "0.1.6",
+    live: false,
+    dryRun: true,
+    watch: false,
+    releaseCommit: resumeCommit,
+  });
+  assert.deepEqual(
+    buildWorkflowRunArgs({ version: "0.1.6", dryRun: false, releaseCommit: resumeCommit }).slice(-2),
+    ["-f", `release_commit=${resumeCommit}`],
+  );
+  assert.equal(assertCommitSha(resumeCommit), resumeCommit);
+  assert.throws(() => parseTriggerArgs(["0.1.6", "--commit", "not-a-sha"]), /Invalid commit SHA/);
+  assert.throws(() => parseTriggerArgs(["0.1.6", "--commit"]), /requires a full/);
 });

@@ -5,6 +5,7 @@ export const RELEASE_REPO = "Osynicite/osynic_osudb";
 export const RELEASE_WORKFLOW = "publish.yml";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const COMMIT_SHA = /^[0-9a-f]{40}$/;
 const NPM_FILES = [
   "osynic_osudb.js",
   "osynic_osudb_bg.js",
@@ -35,6 +36,14 @@ export function compareStableVersions(left, right) {
     }
   }
   return 0;
+}
+
+export function assertCommitSha(value) {
+  const commit = String(value ?? "").trim();
+  if (!COMMIT_SHA.test(commit)) {
+    throw new Error(`Invalid commit SHA "${value}". Use a full 40-character lowercase SHA.`);
+  }
+  return commit;
 }
 
 export function extractReleaseNotes(changelog, version) {
@@ -96,8 +105,10 @@ export function parseTriggerArgs(args) {
   let modeWasExplicit = false;
   let watch = false;
   let help = false;
+  let releaseCommit = "";
 
-  for (const arg of args) {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
     if (arg === "--help" || arg === "-h") {
       help = true;
       continue;
@@ -113,6 +124,17 @@ export function parseTriggerArgs(args) {
       }
       mode = requestedMode;
       modeWasExplicit = true;
+      continue;
+    }
+    if (arg === "--commit" || arg.startsWith("--commit=")) {
+      const value = arg === "--commit" ? args[index + 1] : arg.slice("--commit=".length);
+      if (value === undefined || value.startsWith("-")) {
+        throw new Error("--commit requires a full 40-character lowercase commit SHA.");
+      }
+      releaseCommit = assertCommitSha(value);
+      if (arg === "--commit") {
+        index += 1;
+      }
       continue;
     }
     if (arg.startsWith("-")) {
@@ -137,12 +159,13 @@ export function parseTriggerArgs(args) {
     live: mode === "live",
     dryRun: mode !== "live",
     watch,
+    releaseCommit,
   };
 }
 
-export function buildWorkflowRunArgs({ version, dryRun }) {
+export function buildWorkflowRunArgs({ version, dryRun, releaseCommit = "" }) {
   const expectedVersion = assertStableVersion(version);
-  return [
+  const args = [
     "workflow",
     "run",
     RELEASE_WORKFLOW,
@@ -155,4 +178,8 @@ export function buildWorkflowRunArgs({ version, dryRun }) {
     "-f",
     `dry_run=${dryRun ? "true" : "false"}`,
   ];
+  if (releaseCommit) {
+    args.push("-f", `release_commit=${assertCommitSha(releaseCommit)}`);
+  }
+  return args;
 }
