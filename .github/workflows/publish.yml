@@ -217,8 +217,20 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Require both registries to contain the version
-        run: node scripts/release-status.mjs "$RELEASE_VERSION" --require-published
+      - name: Wait for both registries to contain the version
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if node scripts/release-status.mjs "$RELEASE_VERSION" --require-published; then
+              echo "Both registries confirmed on attempt ${attempt}."
+              exit 0
+            fi
+            if [ "${attempt}" -lt 30 ]; then
+              echo "Registry propagation pending; retrying in 10 seconds..."
+              sleep 10
+            fi
+          done
+          exit 1
 
       - name: Create annotated tag if absent
         env:
