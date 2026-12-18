@@ -11,12 +11,13 @@ import {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const usage = [
-  "Usage: node scripts/trigger-release.mjs <version> [--live] [--watch]",
+  "Usage: node scripts/trigger-release.mjs <version> [--live] [--watch] [--commit <sha>]",
   "",
   "  <version>   Exact stable SemVer already committed to master (for example 0.1.6).",
   "  (default)   Dispatch dry_run=true: validate and build only; never publishes.",
   "  --live      Dispatch dry_run=false. A release-environment Reviewer must still approve.",
   "  --watch     Follow the workflow run after dispatching (may wait for approval).",
+  "  --commit    Resume an interrupted release from a full commit SHA that is an ancestor of master.",
   "  --help      Show this message.",
 ].join("\n");
 
@@ -72,15 +73,29 @@ if (head !== remoteHead) {
   );
 }
 
-console.log(`Verifying version ${options.version} against the local workspace and CHANGELOG...`);
-try {
-  execFileSync(
-    process.execPath,
-    [join(root, "scripts", "verify-release.mjs"), options.version],
-    { cwd: root, stdio: "inherit" },
-  );
-} catch {
-  fail(`version ${options.version} does not match this checkout's prepared release metadata.`);
+let targetLabel = "master";
+if (options.releaseCommit) {
+  try {
+    git("cat-file", "-e", `${options.releaseCommit}^{commit}`);
+    git("merge-base", "--is-ancestor", options.releaseCommit, "origin/master");
+  } catch {
+    fail(
+      `release commit ${options.releaseCommit} is not an ancestor commit available in this clone.`,
+    );
+  }
+  targetLabel = options.releaseCommit;
+  console.log(`Resuming from release commit ${options.releaseCommit}; the workflow will verify it.`);
+} else {
+  console.log(`Verifying version ${options.version} against the local workspace and CHANGELOG...`);
+  try {
+    execFileSync(
+      process.execPath,
+      [join(root, "scripts", "verify-release.mjs"), options.version],
+      { cwd: root, stdio: "inherit" },
+    );
+  } catch {
+    fail(`version ${options.version} does not match this checkout's prepared release metadata.`);
+  }
 }
 
 function findGh() {
@@ -100,7 +115,7 @@ function findGh() {
 
 const gh = findGh();
 const mode = options.live ? "LIVE publication request" : "dry-run only";
-console.log(`Dispatching ${RELEASE_REPO} publish.yml on master (${mode})...`);
+console.log(`Dispatching ${RELEASE_REPO} publish.yml for ${targetLabel} (${mode})...`);
 
 let output;
 try {

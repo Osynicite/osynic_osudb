@@ -12,6 +12,11 @@ on:
         required: true
         default: true
         type: boolean
+      release_commit:
+        description: "Optional full 40-character commit SHA to resume an interrupted release (must be an ancestor of master)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -22,6 +27,7 @@ concurrency:
 
 env:
   RELEASE_VERSION: ${{ inputs.version }}
+  RELEASE_COMMIT: ${{ inputs.release_commit || github.sha }}
 
 jobs:
   preflight:
@@ -33,12 +39,30 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.release_commit || github.sha }}
+          fetch-depth: 0
 
       - name: Require a manual dispatch from master
         if: ${{ github.ref != 'refs/heads/master' }}
         run: |
           echo "::error::Publish releases only from master; dispatch this workflow with ref=master."
           exit 1
+
+      - name: Validate optional release commit
+        if: ${{ inputs.release_commit != '' }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${RELEASE_COMMIT}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::release_commit must be a full 40-character lowercase commit SHA."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "${RELEASE_COMMIT}" origin/master; then
+            echo "::error::release_commit ${RELEASE_COMMIT} is not an ancestor of origin/master."
+            exit 1
+          fi
+          test "$(git rev-parse HEAD)" = "${RELEASE_COMMIT}"
+          echo "Resuming release from ${RELEASE_COMMIT}."
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -107,6 +131,9 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.release_commit || github.sha }}
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -172,6 +199,7 @@ jobs:
       - name: Checkout sources and tags
         uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.release_commit || github.sha }}
           fetch-depth: 0
 
       - name: Setup Node.js
@@ -190,13 +218,13 @@ jobs:
           tag="v${RELEASE_VERSION}"
           if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
             tagged_commit="$(git rev-list -n 1 "refs/tags/${tag}")"
-            if [ "${tagged_commit}" != "${GITHUB_SHA}" ]; then
-              echo "::error::Tag ${tag} exists at ${tagged_commit}, not at ${GITHUB_SHA}."
+            if [ "${tagged_commit}" != "${RELEASE_COMMIT}" ]; then
+              echo "::error::Tag ${tag} exists at ${tagged_commit}, not at ${RELEASE_COMMIT}."
               exit 1
             fi
             echo "Tag ${tag} already points at this release commit."
           else
-            git -c tag.gpgsign=false tag -a "${tag}" -m "Release ${tag}" "${GITHUB_SHA}"
+            git -c tag.gpgsign=false tag -a "${tag}" -m "Release ${tag}" "${RELEASE_COMMIT}"
             git push origin "refs/tags/${tag}"
           fi
 
