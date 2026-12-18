@@ -10,7 +10,7 @@
 - `src/io/write.rs`：`Writable` trait 及所有二进制写入逻辑。
 - `src/error.rs`：公开的 `Error` / `ErrorKind` / `Result`。
 - `src/main.rs`：只读 `osynic-osudb-cli` 二进制（`inspect`/`beatmaps`/`collections`/`scores`/
-  `replay`/`validate`/`export`）；`--json` 为脚本/Agent 的稳定接口。CLI 依赖仅在宿主
+  `replay`/`validate`/`export`/`interactive`）；`--json` 为脚本/Agent 的稳定接口。CLI 依赖仅在宿主
   target 启用，不要给 wasm32 引入 `clap`。
 - `src/wasm.rs`：仅在同时启用 `wasm` 与 `export` feature 时编译的 WASM wrapper。
 - `wasm/`：同一 Cargo workspace 中的 WASM 发布 crate（`publish = false`，只用于 npm 包）；
@@ -73,6 +73,8 @@ GitHub Actions 手动指定版本并批准 `release` environment；不要在本�
 - 修改 bug 时优先先写能复现的测试，再修复实现。
 - CLI 行为由 `tests/cli.rs` 通过真实子进程覆盖；修改命令参数、JSON 键或退出码时同步更新测试与
   README 的 CLI 约定，避免仅测内部函数而漏掉实际命令行。
+- 交互菜单仅用于人类 TTY（无参数 TTY 或 `interactive`）；普通带参数命令与 `--json` 永不提示，
+  非 TTY 的 `interactive` 必须快速失败。不要给普通子命令增加确认/等待输入，避免阻塞 Agent。
 
 ## 工作方式
 

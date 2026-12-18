@@ -143,13 +143,29 @@ osynic-osudb-cli --json scores scores.db --limit 10 --limit-scores 5
 osynic-osudb-cli --json replay sample.osr --limit 20
 osynic-osudb-cli --json validate osu!.db
 osynic-osudb-cli export osu!.db --output beatmaps.json --pretty
+osynic-osudb-cli interactive
 osynic-osudb-cli --help
 ```
+
+### Interactive mode for humans
+
+Run `osynic-osudb-cli` with no arguments in a real terminal, or run
+`osynic-osudb-cli interactive`, to open a small guided menu. It lists recognizable
+`osu!.db`, `collection.db`, `scores.db`, and `.osr` files in the current folder;
+pick one by number, then answer only the options for that action (every option has
+a default, so Enter accepts it). Use `b` to go back or `0`/`q` to exit; an error
+for one file returns to the menu instead of closing the session.
+
+- Inspect or validate: just pick a file.
+- Browse beatmaps: optional mode, minimum stars, text search, and a display limit (default 20).
+- Collections, scores, replay: ask only for hashes, group/score limits, or action count as relevant.
+- Export JSON: proposes an output filename; an existing file requires explicit confirmation, and the input file is never overwritten.
+- Only `interactive` or “no arguments in a terminal” prompts. **Calls with any subcommand/arguments, and every `--json` call, never prompt.** When stdin or stdout is not a terminal, the CLI never waits for input; `interactive` fails immediately, so scripts and agents cannot hang.
 
 Conventions:
 
 - `inspect` detects the format from the filename or content. Use `--type osu|collection|scores|replay` when the filename is unknown or the content is ambiguous.
-- `beatmaps` supports `--mode`, `--artist`, `--title`, `--creator`, `--min-stars`, `--offset`, and `--limit`. `--limit 0` returns every remaining match.
+- `beatmaps` supports `--mode`, `--artist`, `--title`, `--creator`, `--search` (artist, title, or mapper), `--min-stars`, `--offset`, and `--limit`. `--limit 0` returns every remaining match.
 - `collections --hashes` includes all hashes. For `scores`, `--limit` limits beatmap groups and `--limit-scores` limits scores per group.
 - Parse and IO failures exit with code 1 and print to stderr; clap usage errors exit with code 2. `validate` fails on invalid input.
 - Read commands never modify the input database. `export` writes the complete entity tree as JSON; without `--output` it writes to stdout, and file output refuses to overwrite an existing file unless `--force` is passed. It also refuses to target the input file.
