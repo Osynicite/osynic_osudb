@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## [0.1.6] - 2026-12-18
 
 ### Fixed
 
@@ -16,7 +16,9 @@
 - 离线测试套件：数据库与回放往返、版本分支、畸形输入、截断前缀、动作解析及位集合测试。
 - CI 新增全目标 Clippy、测试、WASM 目标检查与 Rust 1.85.0 MSRV 任务。
 - 重写中英文 README 与 WASM 文档，新增 `AGENTS.md`、`CONTRIBUTING.md`、Issue 表单与 PR 模板。
-- 同步根目录与 `wasm/` 的依赖锁文件。
+- 将根 crate 与 WASM crate 统一为单一 Cargo workspace/锁文件，并建立人工可控的
+  crates.io + npm 发布流水线：手动指定版本、受保护的 `release` environment 审批、
+  OIDC 发布、npm provenance、发布前校验、Tag/GitHub Release 与幂等恢复。
 
 ### Changed
 

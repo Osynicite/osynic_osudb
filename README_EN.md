@@ -32,7 +32,7 @@ plain JavaScript objects. They do not expose writing.
 
 ```toml
 [dependencies]
-osynic_osudb = "0.1.5"
+osynic_osudb = "0.1.6"
 ```
 
 Rust 1.85 or newer is required (edition 2024).
@@ -123,12 +123,14 @@ and build instructions.
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-features --locked
-cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+node --test scripts/release-tools.test.mjs
 ```
 
 - Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Release process: [RELEASING.md](RELEASING.md)
 - Coding-agent guide: [AGENTS.md](AGENTS.md)
 - Release notes: [CHANGELOG.md](CHANGELOG.md)
 - Rust API docs: [docs.rs/osynic_osudb](https://docs.rs/osynic_osudb)
