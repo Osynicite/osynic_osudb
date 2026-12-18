@@ -21,9 +21,10 @@ git switch -c fix/short-description
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-features --locked
-cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+node --test scripts/release-tools.test.mjs
 ```
 
 如果修改了 `wasm/README*.md` 或 `src/wasm.rs`，还应构建 WASM 包并检查生成的类型定义：
@@ -44,6 +45,14 @@ wasm-pack build --release --target bundler --out-dir pkg --scope osynicite
 - 真实数据库可能包含玩家名、本地路径和个人成绩，**不要**把它作为 Issue 附件、测试夹具或提交内容。
 - 需要报告解析问题时，可手写最小字节序列，或用脚本生成脱敏夹具并说明生成方式。
 - 涉及格式版本时，覆盖变更分界前后，并同时验证读取与写回。
+
+## 发布版本
+
+发布必须由维护者人工指定版本并经过 `release` environment 审批，**普通 PR 合并不会发布**。
+版本准备、`workflow_dispatch` 试跑/正式发布、registry 配置与失败恢复步骤统一见
+[RELEASING.md](RELEASING.md)。不要直接在本地执行 `cargo publish` 或 `npm publish`。
+`wasm/` 通过 Cargo workspace 继承根 `[workspace.package]` 的版本；只需维护根版本号和根
+`Cargo.lock`，不要再创建嵌套锁文件。
 
 ## 报告 Issue
 

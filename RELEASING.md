@@ -1,0 +1,197 @@
+# Releasing
+
+本项目把一次发布定义为：**一个明确指定的稳定版本号，同时进入 crates.io 的
+`osynic_osudb` 与 npm 的 `@osynicite/osynic-osudb`，并在同一个提交上创建
+`vX.Y.Z` Tag 与 GitHub Release。**
+
+自动化的目标不是取消人工控制，而是把人工控制集中到两个清晰的动作：
+
+1. 维护者通过 PR 确定“要发布哪个版本”；
+2. 维护者在 GitHub Actions 手动指定该版本，并在 `release` environment 中批准发布。
+
+**任何推送、合并、打 Tag 或普通 CI 都不会直接触发 crates.io / npm 发布。**
+真实发布工作流只有 `workflow_dispatch` 一个入口。
+
+## 一次发布如何运作
+
+```text
+版本 PR（Cargo.toml version + CHANGELOG + Cargo.lock）→ CI → 人工合并到 master
+                                      │
+                                      ▼
+维护者手动运行 “Publish release” workflow：version=0.1.6, dry_run=true
+                                      │
+                                      ▼
+preflight：SemVer / 版本一致 / CHANGELOG / 注册表状态 / fmt / clippy / test /
+           crate 打包 dry-run / wasm-pack 构建 / npm 包元数据检查
+                                      │
+                                      ▼
+维护者再次手动运行：version=0.1.6, dry_run=false
+                                      │
+                                      ▼
+publish job 进入 `release` environment → **必须由配置的 Reviewer 批准**
+                                      │
+                    ┌─────────────────┴─────────────────┐
+                    ▼                                   ▼
+   rust-lang/crates-io-auth-action(OIDC)        wasm-pack build
+   cargo publish --locked -p osynic_osudb       npm publish --provenance --access public
+                    └─────────────────┬─────────────────┘
+                                      ▼
+finalize：确认两个 registry 都存在 → 创建 vX.Y.Z Tag → 用 CHANGELOG 创建 GitHub Release
+```
+
+### 人工闸门
+
+- `Publish release` 的 `version` 是**必填**的精确版本号，必须已经写入 workspace 的
+  `Cargo.toml` 与 `CHANGELOG.md`；preflight 不一致会直接失败。
+- `publish` job 使用受保护的 GitHub Environment `release`。该 environment 必须配置
+  **Required reviewers**，并限制为仅允许从 `master` 部署。没有 Reviewer 批准，OIDC
+  token 不会被请求，也不会执行 `cargo publish` / `npm publish`。
+- `dry_run` 默认为 `true`：只做校验、打包 dry-run 和 WASM 构建，不等待发布审批，也不写入
+  registry、不创建 Tag 或 GitHub Release。真实发布必须由人显式设为 `false` 并批准环境。
+- 只有 `master` 上的 workflow_dispatch 能通过预检。
+
+### 为什么没有自动 Release PR / 推送即发布
+
+版本由维护者显式指定，而不是由提交历史或 Release PR 自动推导，因此不会在合并普通
+功能 PR 后意外发布。没有长期 `CARGO_REGISTRY_TOKEN` / `NPM_TOKEN`；两个发布 job 都用
+GitHub Actions OIDC 与短期凭证。`wasm/` 是同一 Cargo workspace 的成员，`publish = false`，
+其版本通过 `[workspace.package]` 与根 crate 同步，但只作为 npm 包的构建来源。
+
+## 首次/管理员配置
+
+以下设置无法由代码仓库本身代替，需要仓库管理员在 GitHub、crates.io 与 npm 各确认一次：
+
+1. **GitHub Environment `release`（仓库已配置）**
+   - 当前已配置：Required reviewers 为 `@Islatri`，Deployment branches 自定义策略仅允许
+     `master`。可在 Settings → Environments → `release` 查看或增减 Reviewer。
+   - 不要在这里填写 registry Token；本工作流不需要。
+2. **crates.io Trusted Publishing**
+   - 打开 <https://crates.io/crates/osynic_osudb/settings>，添加 GitHub Actions Trusted Publisher。
+   - Repository owner/name：`Osynicite` / `osynic_osudb`。
+   - Workflow filename：`publish.yml`。
+   - Environment：`release`（如果设置项可留空，必须与工作流里实际 environment 一致）。
+   - 权限至少允许发布该 crate。`osynic_osudb` 的 `0.1.5` 已发布过，所以无需首次手动发布。
+3. **npm Trusted Publishing**
+   - 在 <https://www.npmjs.com/package/@osynicite/osynic-osudb/access> 配置 Trusted Publisher：
+     GitHub Actions、仓库 `Osynicite/osynic_osudb`、workflow `publish.yml`、environment `release`。
+   - 保持 2FA/维护者权限在 npm 侧受控。npm CLI 需要支持 Trusted Publishing；工作流使用
+     Node.js 24，发布时会自动生成 provenance。
+4. **清理旧凭证（迁移完成后）**
+   - 不再需要 `NPM_TOKEN`、`CARGO_REGISTRY_TOKEN` 或旧的手动发布 Token；删除对应
+     GitHub Secrets，并在 crates.io/npm 撤销不再使用的长期 Token。
+5. **基线 Tag**
+   - 仓库已回填 `v0.1.5` 到当时发布 `0.1.5` 的提交。之后所有正式发布均由工作流创建
+     `vX.Y.Z`，必须以该 Tag 为发布提交的准确来源。
+
+> 没有配置 `release` environment 的 Required reviewers 之前，请只运行 `dry_run=true`；
+> 否则 OIDC 仍会工作，但不会有人工审批这一道闸门。
+
+## 准备一个版本
+
+1. 从最新的 `master` 新建分支，例如 `release/v0.1.6`。
+2. 在根 `Cargo.toml` 的 `[workspace.package]` 修改唯一版本号；`wasm/Cargo.toml` 通过
+   `version.workspace = true` 自动继承，不要在两处手改。
+3. 将 `CHANGELOG.md` 的待发布内容改成带日期的精确版本标题，例如
+   `## [0.1.6] - 2026-12-18`。发布前检查会提取该标题到下一个 `##` 之间的内容作为
+   GitHub Release notes，标题不存在或正文为空会失败。
+4. 更新 README 安装示例中的版本号（如果使用固定版本）。
+5. 运行并提交锁文件变化：
+
+   ```bash
+   cargo check --workspace --all-features
+   cargo check --workspace --all-features --locked
+   node --test scripts/release-tools.test.mjs
+   node scripts/verify-release.mjs 0.1.6
+   ```
+
+6. 提交版本变更（例如 `chore(release): v0.1.6`），创建 PR，等待 CI 通过后由人合并到
+   `master`。不要在这一步运行发布命令。
+
+只需要维护一个版本源；不要再创建 `wasm/Cargo.lock`，也不要把版本写回 `wasm/Cargo.toml`。
+
+## 试跑（不发布）
+
+在 GitHub Actions 页面选择 **Publish release** → **Run workflow**：
+
+- Branch：`master`
+- version：`0.1.6`
+- dry_run：保持勾选（`true`）
+
+等价 CLI（需要已登录且有 workflow 权限的 `gh`）：
+
+```bash
+gh workflow run publish.yml --repo Osynicite/osynic_osudb --ref master \
+  -f version=0.1.6 -f dry_run=true
+gh run list --repo Osynicite/osynic_osudb --workflow publish.yml --limit 5
+```
+
+预期：`Validate release candidate` 成功；`Publish crate and npm package` 与
+`Tag and create GitHub Release` **不运行**（被 `dry_run` 条件跳过）。这一步会运行
+格式、Clippy、全 workspace 测试、WASM 目标检查、`cargo publish --dry-run`、构建 npm 包并
+检查包内容，但不会请求发布审批。
+
+## 正式发布
+
+确认试跑成功、Cargo/CHANGELOG 版本与预期一致后，再手动触发同一 workflow，**取消勾选
+dry_run**（`false`）：
+
+```bash
+gh workflow run publish.yml --repo Osynicite/osynic_osudb --ref master \
+  -f version=0.1.6 -f dry_run=false
+```
+
+随后：
+
+1. `preflight` 必须成功；失败则不会进入 publish。
+2. `Publish crate and npm package` 会停在 `release` environment 等待批准。
+3. **指定的 Reviewer 必须在 GitHub Actions / Environments 中人工 Approve**。只有批准后
+   才会执行 OIDC 认证、`cargo publish` 和 `npm publish`。
+4. `Tag and create GitHub Release` 在两个 registry 都确认收到该版本后创建/核对 `vX.Y.Z`
+   Tag 和 GitHub Release。没有批准，不得通过修改 workflow、直接本地 publish 或绕过环境
+   规则来发布。
+
+### 发布后检查
+
+```bash
+cargo info osynic_osudb@0.1.6
+npm view @osynicite/osynic-osudb@0.1.6 version dist.integrity dist.attestations
+gh release view v0.1.6 --repo Osynicite/osynic_osudb
+git ls-remote --tags origin refs/tags/v0.1.6
+```
+
+并查看 GitHub Actions 最新一次运行：`preflight`、`publish`、`finalize` 都成功，没有
+未解释的注解或失败。
+
+## 失败恢复与幂等
+
+发布可能在中途失败（例如 crate 已成功而 npm 暂时失败）。**不要**手工再 publish，也不要
+删除或重打 Tag 来“修复”。处理方式：
+
+1. 修复外部原因（registry 故障、npm 配置错误等）并确认所需提交仍是目标版本所在提交；
+2. 从 `master` 重新手动触发同一个 `Publish release` workflow，version 仍填同一个，`dry_run=false`；
+3. `preflight`/`publish` 中的 `scripts/release-status.mjs` 会查询两个 registry：
+   - 已存在的 channel 会被跳过，不会重复发布；
+   - 只对缺失的 channel 执行发布；
+   - 两个都已存在但 Tag/Release 缺失时，可以再次运行，由 `finalize` 补齐 Tag/Release；
+4. 如果 `vX.Y.Z` Tag 已存在，但它指向的不是本次发布提交，或者 Tag 存在而 registry 缺包，
+   `release-status.mjs` 会失败并拒绝继续，交由维护者人工核对，不会自动移动 Tag。
+
+`concurrency` 使用相同 version 的组且 `cancel-in-progress: false`，避免两个发布任务同时
+写 registry。若版本号已经正式发布过，请准备一个新版本，不要试图覆盖 registry 中已有的
+不可变版本。
+
+## 本地辅助命令
+
+```bash
+# 只读查询 crates.io / npm / 远端 Tag 是否已有该版本并输出状态
+node scripts/release-status.mjs 0.1.6
+
+# 校验 workspace 与 CHANGELOG 版本，并可选校验生成的 npm package
+node scripts/verify-release.mjs 0.1.6 --npm-package wasm/pkg/package.json
+
+# 提取 CHANGELOG 中该版本的正文；可写入文件
+node scripts/release-notes.mjs 0.1.6
+```
+
+工具仅允许稳定 SemVer（`X.Y.Z`，不含预发布后缀）作为本次自动化流水线的发布版本。要发布
+预发布版本，应先扩展脚本、npm dist-tag 策略与审批/回滚方案，而不是临时绕过检查。

@@ -10,7 +10,8 @@
 - `src/io/write.rs`：`Writable` trait 及所有二进制写入逻辑。
 - `src/error.rs`：公开的 `Error` / `ErrorKind` / `Result`。
 - `src/wasm.rs`：仅在同时启用 `wasm` 与 `export` feature 时编译的 WASM wrapper。
-- `wasm/`：独立的 WASM 发布 crate；`wasm/examples/` 是 Vue 示例；`wasm/pkg/` 是**生成物**。
+- `wasm/`：同一 Cargo workspace 中的 WASM 发布 crate（`publish = false`，只用于 npm 包）；
+  `wasm/examples/` 是 Vue 示例；`wasm/pkg/` 是**生成物**。
 - `tests/`：离线集成测试；`tests/common/mod.rs` 构造合成样本，不依赖真实 `osu!.db`。
 - `README_EN.md` 通过 `#![doc = include_str!("../README_EN.md")]` 成为 crate 文档，其中的
   Rust 示例必须是能编译的 `no_run` doctest，不要改回 `ignore`。
@@ -39,20 +40,24 @@
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-features --locked
-cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+node --test scripts/release-tools.test.mjs
 ```
 
 本地快速验证至少运行 fmt、clippy、test；修改 `wasm/` 或 `src/wasm.rs` 时再加 WASM
 目标检查。仓库声明的 MSRV 是 Rust 1.85.0；CI 也会验证该工具链。添加依赖前检查其 MSRV。
 
-依赖升级时同时更新根目录和嵌套 crate 的锁文件：
+整个 workspace 共用根目录 `Cargo.lock`，`wasm/` 不再维护独立锁文件。依赖升级时运行：
 
 ```bash
 cargo update
-cargo update --manifest-path wasm/Cargo.toml
 ```
+
+版本发布只能走人工确认的 [发布流程](RELEASING.md)：先准备并合并版本 PR，再由维护者在
+GitHub Actions 手动指定版本并批准 `release` environment；不要在本地手动执行
+`cargo publish` 或 `npm publish` 绕过审核、Tag 和可恢复性检查。
 
 ## 测试策略
 
@@ -70,3 +75,6 @@ cargo update --manifest-path wasm/Cargo.toml
 - 文档以实际 API 和可复现命令为准；不要加入未经测量的性能数字、绝对兼容性声明或
   已失效服务链接。
 - 不要手工编辑 `wasm/pkg/` 下的生成文件；通过 `wasm-pack build` 重新生成。
+- `scripts/` 下的发布检查必须有 `node --test scripts/release-tools.test.mjs` 覆盖；修改发布
+  工作流时保持“仅 workflow_dispatch + `release` environment 人工审批”的闸门，不添加 push
+  自动发布或长期 registry Token。

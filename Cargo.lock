@@ -233,8 +233,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "osynic-osudb"
+version = "0.1.6"
+dependencies = [
+ "osynic_osudb",
+]
+
+[[package]]
 name = "osynic_osudb"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "chrono",
  "console_error_panic_hook",

@@ -37,10 +37,10 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run Clippy on all targets
-        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Run tests
-        run: cargo test --all-features --locked
+        run: cargo test --workspace --all-features --locked
 
   wasm:
     name: WASM crate target check
@@ -56,8 +56,6 @@ jobs:
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: wasm
 
       - name: Check WASM crate
         run: cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
@@ -79,7 +77,22 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Check MSRV build
-        run: cargo check --all-features --locked
+        run: cargo check --workspace --all-features --locked
 
       - name: Run MSRV tests
-        run: cargo test --all-features --locked
+        run: cargo test --workspace --all-features --locked
+
+  release-tooling:
+    name: Release tooling checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+
+      - name: Run release tooling unit tests
+        run: node --test scripts/release-tools.test.mjs

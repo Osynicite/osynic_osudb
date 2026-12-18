@@ -1,18 +1,17 @@
 [package]
 name = "osynic-osudb"
-version = "0.1.5"
-edition = "2024"
-rust-version = "1.85.0"
-authors = [
-    "Hako Chest <zoneherobrine@gmail.com>"
-]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "A WebAssembly (WASM) binding for the osynic_osudb crate, enabling osu! database manipulation in web environments."
 keywords = ["osynic", "osu", "osudb", "wasm"]
 categories = ["web-programming","wasm"]
-license = "MIT"
-homepage = "https://osynicite.deno.dev"
+license.workspace = true
+homepage.workspace = true
 documentation = "https://hakochest.github.io/osynic-osudb"
-repository = "https://github.com/osynicite/osynic_osudb"
+repository.workspace = true
+publish = false
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false

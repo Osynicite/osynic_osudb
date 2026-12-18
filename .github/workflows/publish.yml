@@ -1,0 +1,210 @@
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Stable SemVer already committed in Cargo.toml (for example 0.1.6)"
+        required: true
+        type: string
+      dry_run:
+        description: "Validate and build only; do not publish, tag, or create a GitHub Release"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+
+jobs:
+  preflight:
+    name: Validate release candidate
+    runs-on: ubuntu-latest
+    outputs:
+      crate_exists: ${{ steps.status.outputs.crate_exists }}
+      npm_exists: ${{ steps.status.outputs.npm_exists }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v5
+
+      - name: Require a manual dispatch from master
+        if: ${{ github.ref != 'refs/heads/master' }}
+        run: |
+          echo "::error::Publish releases only from master; dispatch this workflow with ref=master."
+          exit 1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: wasm-pack
+
+      - name: Run release tooling tests
+        run: node --test scripts/release-tools.test.mjs
+
+      - name: Inspect requested version and registry state
+        id: status
+        run: node scripts/release-status.mjs "$RELEASE_VERSION"
+
+      - name: Verify Cargo workspace and CHANGELOG version
+        run: node scripts/verify-release.mjs "$RELEASE_VERSION"
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy on the workspace
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace --all-features --locked
+
+      - name: Check WASM target
+        run: cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+
+      - name: Dry-run crate packaging
+        run: cargo publish --dry-run --locked -p osynic_osudb
+
+      - name: Build WASM package
+        run: wasm-pack build --release --target bundler --out-dir pkg --scope osynicite
+        working-directory: wasm
+
+      - name: Verify generated npm package
+        run: node scripts/verify-release.mjs "$RELEASE_VERSION" --npm-package wasm/pkg/package.json
+
+      - name: Inspect npm tarball contents
+        run: npm pack --dry-run --json ./pkg
+        working-directory: wasm
+
+  publish:
+    name: Publish crate and npm package
+    needs: preflight
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: wasm-pack
+
+      - name: Recheck registry state before writing
+        id: status
+        run: node scripts/release-status.mjs "$RELEASE_VERSION"
+
+      - name: Authenticate to crates.io using OIDC
+        if: ${{ steps.status.outputs.crate_exists != 'true' }}
+        id: crates-auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish crate
+        if: ${{ steps.status.outputs.crate_exists != 'true' }}
+        run: cargo publish --locked -p osynic_osudb
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
+
+      - name: Build WASM package for npm
+        if: ${{ steps.status.outputs.npm_exists != 'true' }}
+        run: wasm-pack build --release --target bundler --out-dir pkg --scope osynicite
+        working-directory: wasm
+
+      - name: Verify generated npm package
+        if: ${{ steps.status.outputs.npm_exists != 'true' }}
+        run: node scripts/verify-release.mjs "$RELEASE_VERSION" --npm-package wasm/pkg/package.json
+
+      - name: Publish npm package
+        if: ${{ steps.status.outputs.npm_exists != 'true' }}
+        run: npm publish --provenance --access public
+        working-directory: wasm/pkg
+
+  finalize:
+    name: Tag and create GitHub Release
+    needs: [preflight, publish]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout sources and tags
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+
+      - name: Require both registries to contain the version
+        run: node scripts/release-status.mjs "$RELEASE_VERSION" --require-published
+
+      - name: Create annotated tag if absent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            tagged_commit="$(git rev-list -n 1 "refs/tags/${tag}")"
+            if [ "${tagged_commit}" != "${GITHUB_SHA}" ]; then
+              echo "::error::Tag ${tag} exists at ${tagged_commit}, not at ${GITHUB_SHA}."
+              exit 1
+            fi
+            echo "Tag ${tag} already points at this release commit."
+          else
+            git -c tag.gpgsign=false tag -a "${tag}" -m "Release ${tag}" "${GITHUB_SHA}"
+            git push origin "refs/tags/${tag}"
+          fi
+
+      - name: Create GitHub Release with changelog notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "GitHub Release ${tag} already exists."
+          else
+            notes="${RUNNER_TEMP}/release-notes.md"
+            node scripts/release-notes.mjs "$RELEASE_VERSION" "${notes}"
+            gh release create "${tag}" --repo "${GITHUB_REPOSITORY}" --verify-tag \
+              --title "${tag}" --notes-file "${notes}"
+          fi

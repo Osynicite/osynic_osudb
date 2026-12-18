@@ -1,18 +1,31 @@
-[package]
-name = "osynic_osudb"
-version = "0.1.5"
+[workspace]
+members = ["wasm"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.6"
 edition = "2024"
 rust-version = "1.85.0"
 authors = [
     "Hako Chest <zoneherobrine@gmail.com>"
 ]
+license = "MIT"
+homepage = "https://osynicite.deno.dev"
+repository = "https://github.com/osynicite/osynic_osudb"
+
+[package]
+name = "osynic_osudb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
 description = "osu!db parser for Osynic, refactoring based on osu-db"
 keywords = ["osynic", "osu", "osudb", "parser", "nom"]
 categories = ["game-development","parser-implementations"]
-license = "MIT"
-homepage = "https://osynicite.deno.dev"
+license.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/osynic_osudb"
-repository = "https://github.com/osynicite/osynic_osudb"
+repository.workspace = true
 
 [dependencies]
 nom = "8.0.0" 

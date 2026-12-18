@@ -28,7 +28,7 @@ WebAssembly 绑定目前只暴露读取/转换为 JavaScript 对象的接口，�
 
 ```toml
 [dependencies]
-osynic_osudb = "0.1.5"
+osynic_osudb = "0.1.6"
 ```
 
 要求 Rust 1.85 及以上（edition 2024）。
@@ -113,12 +113,14 @@ try {
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo test --all-features --locked
-cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --all-features --locked
+cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+node --test scripts/release-tools.test.mjs
 ```
 
 - 贡献流程：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 发布流程：[RELEASING.md](RELEASING.md)
 - 编码 Agent 指引：[AGENTS.md](AGENTS.md)
 - 变更记录：[CHANGELOG.md](CHANGELOG.md)
 - Rust API：[docs.rs/osynic_osudb](https://docs.rs/osynic_osudb)
