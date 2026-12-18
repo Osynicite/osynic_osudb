@@ -136,13 +136,28 @@ osynic-osudb-cli --json scores scores.db --limit 10 --limit-scores 5
 osynic-osudb-cli --json replay sample.osr --limit 20
 osynic-osudb-cli --json validate osu!.db
 osynic-osudb-cli export osu!.db --output beatmaps.json --pretty
+osynic-osudb-cli interactive
 osynic-osudb-cli --help
 ```
+
+### 交互模式（面向人类）
+
+在真实终端中直接运行不带参数的 `osynic-osudb-cli`，或显式执行
+`osynic-osudb-cli interactive`，会进入简洁的引导菜单：自动列出当前目录里可识别的
+`osu!.db`、`collection.db`、`scores.db` 与 `.osr`，按编号选择文件，再按提示选择操作与
+少量选项（都有默认值，直接回车即可）。菜单支持返回上级（`b`）、退出（`0`/`q`），
+单个文件出错不会退出整个会话。
+
+- 查看概览 / 校验：选择文件即可。
+- 浏览谱面：提示模式、最低星数、文本过滤和显示条数（默认 20）。
+- 浏览收藏：询问是否显示哈希；浏览成绩：询问谱面组数与每组条数；查看回放：询问动作条数。
+- 导出 JSON：给出默认输出路径，若文件已存在会先询问是否覆盖；不会覆盖输入文件。
+- 只有 `interactive` 或“无参数 + 终端”会提问。**带任何子命令/参数的调用、`--json` 调用绝不进入提示**；stdin/stdout 非终端时不会等待输入，`interactive` 会立即报错退出，避免阻塞脚本或 Agent。
 
 约定：
 
 - `inspect` 按文件名或内容自动识别格式；未知文件名或内容存在歧义时使用 `--type osu|collection|scores|replay`。
-- `beatmaps` 支持 `--mode`、`--artist`、`--title`、`--creator`、`--min-stars`、`--offset` 与 `--limit`；`--limit 0` 表示不截断。
+- `beatmaps` 支持 `--mode`、`--artist`、`--title`、`--creator`、`--search`（同时搜索艺术家/标题/谱师）、`--min-stars`、`--offset` 与 `--limit`；`--limit 0` 表示不截断。
 - `collections` 的 `--hashes` 会包含全部谱面哈希；`scores` 的 `--limit` 控制谱面组数，`--limit-scores` 控制每组输出成绩数。
 - `validate` 只输出校验结果；解析失败时退出码为非零，错误写入 stderr。命令行参数错误由 clap 返回退出码 2，解析或 IO 错误返回 1。
 - 普通命令不会改写输入数据库。`export` 输出完整实体的 JSON；不指定 `--output` 时写到 stdout，指定文件时默认拒绝覆盖已有文件（需显式 `--force`），并拒绝覆盖输入文件。

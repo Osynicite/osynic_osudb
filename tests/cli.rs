@@ -72,6 +72,7 @@ fn help_lists_all_commands() {
         "replay",
         "validate",
         "export",
+        "interactive",
     ] {
         assert!(stdout.contains(command), "help missing {command}");
     }
@@ -122,6 +123,15 @@ fn beatmaps_support_filters_and_pagination() {
     assert_eq!(filtered["returned"], 1);
     assert_eq!(filtered["items"][0]["artist"], "アーティスト");
     assert_eq!(filtered["items"][0]["stars"], 4.25);
+
+    let searched = json_output(&run(&[
+        "beatmaps",
+        path_arg(&path),
+        "--json",
+        "--search",
+        "mapper",
+    ]));
+    assert_eq!(searched["total"], 1);
 
     let empty = json_output(&run(&[
         "beatmaps",
@@ -313,4 +323,22 @@ fn export_writes_json_and_refuses_to_overwrite_by_default() {
     let stderr = failed_stderr(&same_file);
     assert!(stderr.contains("must not overwrite the input file"));
     assert_eq!(fs::read(&input).expect("re-read input"), original_input);
+}
+
+#[test]
+fn scripts_never_block_on_missing_arguments_or_interactive_mode() {
+    let missing_command = Command::new(env!("CARGO_BIN_EXE_osynic-osudb-cli"))
+        .output()
+        .expect("run CLI without arguments");
+    assert_eq!(missing_command.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&missing_command.stderr);
+    assert!(stderr.contains("Usage:"));
+
+    let interactive = run(&["interactive"]);
+    let stderr = failed_stderr(&interactive);
+    assert!(stderr.contains("interactive mode requires a terminal"));
+
+    let json_interactive = run(&["--json", "interactive"]);
+    let stderr = failed_stderr(&json_interactive);
+    assert!(stderr.contains("interactive mode is for humans"));
 }

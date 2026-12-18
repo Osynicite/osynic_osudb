@@ -7,6 +7,9 @@
 - 新增只读 CLI 二进制 `osynic-osudb-cli`：`inspect`、`beatmaps`、`collections`、`scores`、
   `replay`、`validate`、`export`；支持自动格式识别、筛选/分页、稳定 `--json` 输出、
   非零错误退出码、防止覆盖输入/已有输出文件，以及 CLI 集成测试。
+- CLI 增加面向人类的 `interactive` 引导菜单：无参数终端自动进入，按当前目录识别并选择
+  文件，默认值/返回/退出清晰；带参数或 `--json` 的调用永不提示，非 TTY 不阻塞。
+  为 `beatmaps` 增加 `--search` 跨 artist/title/creator 搜索。
 
 ## [0.1.6] - 2026-12-18
 
