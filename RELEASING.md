@@ -226,6 +226,11 @@ git ls-remote --tags origin refs/tags/v0.1.6
    - 两个都已存在但 Tag/Release 缺失时，可以再次运行，由 `finalize` 补齐 Tag/Release；
 4. 如果 `vX.Y.Z` Tag 已存在，但它指向的不是本次发布提交，或者 Tag 存在而 registry 缺包，
    `release-status.mjs` 会失败并拒绝继续，交由维护者人工核对，不会自动移动 Tag。
+5. npm 在发布成功后可能返回 “Your package is being processed and may take a few minutes
+   to become available”；此时 npm registry 短暂仍为 404。finalize 会每 10 秒查询一次、最多
+   等待约 5 分钟，直到两个 registry 都能查到该版本才创建 Tag/Release；不要因为短暂 404
+   就重发 npm 或手工打 Tag。若等待超时，等 npm 可见后从原始 `release_commit` 再跑一次，
+   publish job 会跳过两端已有版本，finalize 完成收尾。
 
 `concurrency` 使用相同 version 的组且 `cancel-in-progress: false`，避免两个发布任务同时
 写 registry。若版本号已经正式发布过，请准备一个新版本，不要试图覆盖 registry 中已有的
