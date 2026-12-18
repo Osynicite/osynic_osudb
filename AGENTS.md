@@ -9,6 +9,9 @@
 - `src/io/read.rs`：nom 解析器、`from_bytes` / `from_file` 入口、回放动作与时间转换。
 - `src/io/write.rs`：`Writable` trait 及所有二进制写入逻辑。
 - `src/error.rs`：公开的 `Error` / `ErrorKind` / `Result`。
+- `src/main.rs`：只读 `osynic-osudb-cli` 二进制（`inspect`/`beatmaps`/`collections`/`scores`/
+  `replay`/`validate`/`export`）；`--json` 为脚本/Agent 的稳定接口。CLI 依赖仅在宿主
+  target 启用，不要给 wasm32 引入 `clap`。
 - `src/wasm.rs`：仅在同时启用 `wasm` 与 `export` feature 时编译的 WASM wrapper。
 - `wasm/`：同一 Cargo workspace 中的 WASM 发布 crate（`publish = false`，只用于 npm 包）；
   `wasm/examples/` 是 Vue 示例；`wasm/pkg/` 是**生成物**。
@@ -68,6 +71,8 @@ GitHub Actions 手动指定版本并批准 `release` environment；不要在本�
 - 不引入默认 ignored 的测试，不依赖网络、当前日期、本机路径或 `osu!.db`。
 - `tests/robustness.rs` 中的截断前缀测试会遍历每个字节前缀，新的样本应保持体积小。
 - 修改 bug 时优先先写能复现的测试，再修复实现。
+- CLI 行为由 `tests/cli.rs` 通过真实子进程覆盖；修改命令参数、JSON 键或退出码时同步更新测试与
+  README 的 CLI 约定，避免仅测内部函数而漏掉实际命令行。
 
 ## 工作方式
 

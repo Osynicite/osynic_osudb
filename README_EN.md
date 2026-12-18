@@ -111,6 +111,50 @@ as RFC 3339 strings and can be passed to `new Date(value)`. See the
 [WASM documentation](wasm/README_EN.md) for the exported bindings, error handling,
 and build instructions.
 
+## Command-line interface
+
+The repository also ships a read-only `osynic-osudb-cli` binary for terminal,
+script, and agent use. It reads `osu!.db`, `collection.db`, `scores.db`, and
+standalone `.osr` files without modifying the input database.
+
+Install from this checkout:
+
+```bash
+cargo install --path . --locked --bin osynic-osudb-cli
+```
+
+After a crates.io release contains the binary, it can also be installed with:
+
+```bash
+cargo install osynic_osudb --locked --bin osynic-osudb-cli
+```
+
+Examples:
+
+```bash
+# Human-readable overview
+osynic-osudb-cli inspect osu!.db
+
+# Every command supports --json; stdout contains only stable JSON
+osynic-osudb-cli --json inspect collection.db
+osynic-osudb-cli --json beatmaps osu!.db --mode mania --artist ClariS --min-stars 4 --limit 20
+osynic-osudb-cli --json collections collection.db --hashes
+osynic-osudb-cli --json scores scores.db --limit 10 --limit-scores 5
+osynic-osudb-cli --json replay sample.osr --limit 20
+osynic-osudb-cli --json validate osu!.db
+osynic-osudb-cli export osu!.db --output beatmaps.json --pretty
+osynic-osudb-cli --help
+```
+
+Conventions:
+
+- `inspect` detects the format from the filename or content. Use `--type osu|collection|scores|replay` when the filename is unknown or the content is ambiguous.
+- `beatmaps` supports `--mode`, `--artist`, `--title`, `--creator`, `--min-stars`, `--offset`, and `--limit`. `--limit 0` returns every remaining match.
+- `collections --hashes` includes all hashes. For `scores`, `--limit` limits beatmap groups and `--limit-scores` limits scores per group.
+- Parse and IO failures exit with code 1 and print to stderr; clap usage errors exit with code 2. `validate` fails on invalid input.
+- Read commands never modify the input database. `export` writes the complete entity tree as JSON; without `--output` it writes to stdout, and file output refuses to overwrite an existing file unless `--force` is passed. It also refuses to target the input file.
+- `--json` stdout contains no logs or decorative text, so it can be piped directly into `jq` or an agent tool.
+
 ## Parsing and writing rules
 
 - `from_bytes` requires the whole input to be consumed. Truncated input, trailing
