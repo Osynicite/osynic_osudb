@@ -116,7 +116,7 @@ const totalScores = computed(() => {
   }, 0)
 })
 
-const formatDate = (timestamp: any) => {
+const formatDate = (timestamp: string | null | undefined) => {
   if (!timestamp) return 'N/A'
   try {
     return new Date(timestamp).toLocaleDateString()
