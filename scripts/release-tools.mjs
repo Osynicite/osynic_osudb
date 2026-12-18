@@ -1,6 +1,8 @@
 export const CRATE_NAME = "osynic_osudb";
 export const WASM_PACKAGE_NAME = "osynic-osudb";
 export const NPM_PACKAGE_NAME = "@osynicite/osynic-osudb";
+export const RELEASE_REPO = "Osynicite/osynic_osudb";
+export const RELEASE_WORKFLOW = "publish.yml";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const NPM_FILES = [
@@ -86,4 +88,71 @@ export function assertNpmPackageMetadata(metadata, version) {
       throw new Error(`Generated npm package is missing "${required}" in files.`);
     }
   }
+}
+
+export function parseTriggerArgs(args) {
+  let version;
+  let mode = "dry-run";
+  let modeWasExplicit = false;
+  let watch = false;
+  let help = false;
+
+  for (const arg of args) {
+    if (arg === "--help" || arg === "-h") {
+      help = true;
+      continue;
+    }
+    if (arg === "--watch") {
+      watch = true;
+      continue;
+    }
+    if (arg === "--dry-run" || arg === "--live") {
+      const requestedMode = arg === "--live" ? "live" : "dry-run";
+      if (modeWasExplicit && mode !== requestedMode) {
+        throw new Error("--dry-run and --live cannot be combined.");
+      }
+      mode = requestedMode;
+      modeWasExplicit = true;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      throw new Error(`Unknown option "${arg}". Run with --help for usage.`);
+    }
+    if (version !== undefined) {
+      throw new Error(`Unexpected extra argument "${arg}".`);
+    }
+    version = arg;
+  }
+
+  if (help) {
+    return { help: true };
+  }
+  if (version === undefined) {
+    throw new Error("Missing release version. Example: node scripts/trigger-release.mjs 0.1.6");
+  }
+
+  return {
+    help: false,
+    version: assertStableVersion(version),
+    live: mode === "live",
+    dryRun: mode !== "live",
+    watch,
+  };
+}
+
+export function buildWorkflowRunArgs({ version, dryRun }) {
+  const expectedVersion = assertStableVersion(version);
+  return [
+    "workflow",
+    "run",
+    RELEASE_WORKFLOW,
+    "--repo",
+    RELEASE_REPO,
+    "--ref",
+    "master",
+    "-f",
+    `version=${expectedVersion}`,
+    "-f",
+    `dry_run=${dryRun ? "true" : "false"}`,
+  ];
 }

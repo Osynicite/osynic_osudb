@@ -111,13 +111,39 @@ GitHub Actions OIDC 与短期凭证。`wasm/` 是同一 Cargo workspace 的成�
 
 ## 试跑（不发布）
 
+### 推荐：使用手动触发脚本
+
+在干净、位于 `master` 且已与 `origin/master` 同步的仓库中运行：
+
+```bash
+# 默认只 dry-run：校验、测试、打包检查与 WASM 构建；不会写入 registry / Tag / Release
+node scripts/trigger-release.mjs 0.1.6
+
+# 真实发布请求：必须显式加 --live；仍会停在 release environment 等待 Reviewer 批准
+node scripts/trigger-release.mjs 0.1.6 --live
+
+# 可选：提交后等待 workflow 结束（真实发布时可能长时间等待人工审批）
+node scripts/trigger-release.mjs 0.1.6 --live --watch
+```
+
+脚本行为：
+
+- 要求当前分支为 `master`、工作区干净、与 `origin/master` 同步；
+- 先调用 `verify-release.mjs` 验证指定版本与 Cargo / CHANGELOG 一致；
+- **默认 `dry_run=true`**；只有显式 `--live` 才发送 `dry_run=false`；
+- 只是调用 `gh workflow run publish.yml --ref master ...` 并打印 run URL；
+- **不会自动批准 `release` environment**。真实发布必须由 Reviewer 在 GitHub 中人工 Approve。
+- 需要已登录且有 workflow 权限的 `gh`，或通过 `GH_TOKEN` 提供当前进程凭据；脚本不会读取/打印 Token。
+
+### 等价的手动方式
+
 在 GitHub Actions 页面选择 **Publish release** → **Run workflow**：
 
 - Branch：`master`
 - version：`0.1.6`
 - dry_run：保持勾选（`true`）
 
-等价 CLI（需要已登录且有 workflow 权限的 `gh`）：
+不使用脚本时，等价 CLI：
 
 ```bash
 gh workflow run publish.yml --repo Osynicite/osynic_osudb --ref master \

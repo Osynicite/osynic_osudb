@@ -18,7 +18,8 @@
 - 重写中英文 README 与 WASM 文档，新增 `AGENTS.md`、`CONTRIBUTING.md`、Issue 表单与 PR 模板。
 - 将根 crate 与 WASM crate 统一为单一 Cargo workspace/锁文件，并建立人工可控的
   crates.io + npm 发布流水线：手动指定版本、受保护的 `release` environment 审批、
-  OIDC 发布、npm provenance、发布前校验、Tag/GitHub Release 与幂等恢复。
+  OIDC 发布、npm provenance、发布前校验、Tag/GitHub Release 与幂等恢复；提供默认
+  dry-run、需显式 `--live` 的 `scripts/trigger-release.mjs` 手动触发脚本。
 
 ### Changed
 
