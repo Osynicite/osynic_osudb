@@ -113,7 +113,9 @@ jobs:
         working-directory: wasm
 
       - name: Normalize npm repository metadata for provenance
-        run: node scripts/normalize-npm-package.mjs wasm/pkg/package.json
+        # Inline so recovery from an older release commit works with the workflow's current code.
+        run: |
+          node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; const p="wasm/pkg/package.json"; const m=JSON.parse(readFileSync(p,"utf8")); m.repository={...(m.repository??{}),type:"git",url:"https://github.com/Osynicite/osynic_osudb"}; writeFileSync(p, `${JSON.stringify(m,null,2)}\n`);'
 
       - name: Verify generated npm package
         run: node scripts/verify-release.mjs "$RELEASE_VERSION" --npm-package wasm/pkg/package.json
@@ -178,7 +180,8 @@ jobs:
 
       - name: Normalize npm repository metadata for provenance
         if: ${{ steps.status.outputs.npm_exists != 'true' }}
-        run: node scripts/normalize-npm-package.mjs wasm/pkg/package.json
+        run: |
+          node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; const p="wasm/pkg/package.json"; const m=JSON.parse(readFileSync(p,"utf8")); m.repository={...(m.repository??{}),type:"git",url:"https://github.com/Osynicite/osynic_osudb"}; writeFileSync(p, `${JSON.stringify(m,null,2)}\n`);'
 
       - name: Verify generated npm package
         if: ${{ steps.status.outputs.npm_exists != 'true' }}
