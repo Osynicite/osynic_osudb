@@ -1,168 +1,142 @@
-<!-- markdownlint-disable MD033 MD041 MD045 -->
-<p align="center" dir="auto">
-    <img width="128" height="128" src="https://s2.loli.net/2025/03/10/GSsjOcHqdtBkyu9.png" alt="Logo"/>
-</p>
+# Osynic Osudb
 
-<h1 align="center" tabindex="-1" class="heading-element" dir="auto">OsynicOsudb</h1>
+[![CI](https://github.com/Osynicite/osynic_osudb/actions/workflows/ci.yml/badge.svg)](https://github.com/Osynicite/osynic_osudb/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/osynic_osudb)](https://crates.io/crates/osynic_osudb)
+[![docs.rs](https://img.shields.io/docsrs/osynic_osudb)](https://docs.rs/osynic_osudb)
+[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-<p align="center">
-  <a href="https://www.rust-lang.org/" target="_blank"><img src="https://img.shields.io/badge/Rust-1.85%2B-blue"/></a>
-  <a href="https://crates.io/crates/osynic_osudb" target="_blank"><img src="https://img.shields.io/crates/v/osynic_osudb"/></a>
-  <a href="https://docs.rs/osynic_osudb" target="_blank"><img src="https://img.shields.io/docsrs/osynic_osudb/0.1.5"/></a>
-  <a href="https://www.npmjs.com/package/@osynicite/osynic-osudb" target="_blank"><img src="https://img.shields.io/npm/v/@osynicite/osynic-osudb"/></a>
-  <a href="https://www.npmjs.com/package/@osynicite/osynic-osudb" target="_blank"><img src="https://img.shields.io/npm/dm/@osynicite/osynic-osudb"/></a>
-  <a href="https://hakochest.github.io/osynic-osudb/" target="_blank"><img src="https://img.shields.io/badge/Typedoc-Documentation-blue"/></a>
-  <a href="https://osynic-osudb.deno.dev" target="_blank"><img src="https://img.shields.io/badge/Deno-white?logo=deno&logoColor=black"/></a>
-  <a href="https://github.com/osynicite/osynic_osudb" target="_blank"><img src="https://img.shields.io/badge/License-MIT-green.svg"/></a>
-  <a href="https://discord.gg/DRnZSES3BC" target="_blank"><img src="https://img.shields.io/badge/chat-discord-7289da.svg"/></a>
-  <a href="https://github.com/osynicite" target="_blank"><img src="https://img.shields.io/badge/buy%20me-a%20coffee-orange.svg?style=flat-square"/></a>
-</p>
+English · [中文](README.md)
 
-<p align="center">
-    🚀 High Performance · 🏗️ Well-Architected · 🔧 WASM Support <br/>
-    A feature-complete osu! database parser library that supports parsing osu!.db, collection.db, and scores.db.
-</p>
+`osynic_osudb` is a Rust library for reading and writing local osu! database files.
+It is a refactor of [osu-db](https://crates.io/crates/osu-db) and also ships
+WebAssembly bindings for browser-based parsing.
 
-<p align="center">
-  <a href="README.md">🇨🇳 Chinese</a> ·
-  <a href="README_EN.md">🇺🇸 English</a>
-</p>
+## Supported formats
 
-# 📄 Introduction
+| File | Rust | WebAssembly | Notes |
+| --- | --- | --- | --- |
+| `osu!.db` | Read / write | Read | Beatmap listing; layout depends on the format version |
+| `collection.db` | Read / write | Read | Collections and beatmap hash lists |
+| `scores.db` | Read / write | Read | Local scores; replay input data is not embedded in this file |
+| Standalone `.osr` | Read / write | Not bound | Includes the XZ-compressed input stream |
 
-A high-performance osu! database parser library, reconstructed based on the excellent [osu-db](https://crates.io/crates/osu-db) library. Supports all database file formats including osu!.db, collection.db, scores.db, and more, with full compatibility for osu! 2025+ versions.
+The code has explicit branches for the `20140609`, `20191106`, and `20250107`
+format changes. Client builds or private extensions that are not covered by the
+test fixtures are not guaranteed to work. Parsing a file is not a claim of
+complete support for every osu! database variant.
 
-# ✨ Features
+The WebAssembly bindings currently expose read-only parsing and conversion to
+plain JavaScript objects. They do not expose writing.
 
-- 🚀 High-performance parsing based on nom8 parser
-- 📦 Support for all osu! database file formats
-- 🌐 Complete WASM support (browser and Node.js)
-- 🏗️ Read-write separation design for easy maintenance
-- 🔒 Strong type system ensures data safety
-
-# 📦 Installation
-
-## Rust
+## Installation
 
 ```toml
 [dependencies]
 osynic_osudb = "0.1.5"
 ```
 
-# 🚀 Quick Start
+Rust 1.85 or newer is required (edition 2024).
 
-## Rust Example
+## Rust quick start
 
-```rust,no_run,ignore
-use osynic_osudb::entity::osu::osudb::OsuDB;
+The example below only reads metadata and does not modify the database:
 
-fn main() {
-    let mut osudb = OsuDB::from_file("osu!.db").unwrap();
+```rust,no_run
+use osynic_osudb::prelude::OsuDB;
 
-    for (index, beatmap) in osudb.beatmaps.iter_mut().take(3).enumerate() {
-        println!(
-            "Song {}: {} - {}",
-            index + 1,
-            beatmap.artist_unicode.as_ref().unwrap(),
-            beatmap.title_unicode.as_ref().unwrap()
-        );
-        println!("Creator: {}", beatmap.creator.as_ref().unwrap());
-        println!("Difficulty: {}", beatmap.difficulty_name.as_ref().unwrap());
-        println!("Audio: {}", beatmap.audio.as_ref().unwrap());
-        println!("Hash: {}", beatmap.hash.as_ref().unwrap());
-        println!("File Name: {}", beatmap.file_name.as_ref().unwrap());
-        println!("Status: {:?}", beatmap.status);
-        println!("Hitcircle Count: {}", beatmap.hitcircle_count);
-        println!("Slider Count: {}", beatmap.slider_count);
-        println!("Spinner Count: {}", beatmap.spinner_count);
-        println!("Last Modified: {}", beatmap.last_modified);
-        println!("Approach Rate: {}", beatmap.approach_rate);
-        println!("Circle Size: {}", beatmap.circle_size);
-        println!("HP Drain: {}", beatmap.hp_drain);
-        println!("Overall Difficulty: {}", beatmap.overall_difficulty);
-        println!("---------------------------------");
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let db = OsuDB::from_file("osu!.db")?;
+    println!("format version: {}", db.version);
+
+    for beatmap in db.beatmaps.iter().take(3) {
+        let artist = beatmap
+            .artist_unicode
+            .as_deref()
+            .or(beatmap.artist_ascii.as_deref())
+            .unwrap_or("Unknown artist");
+        let title = beatmap
+            .title_unicode
+            .as_deref()
+            .or(beatmap.title_ascii.as_deref())
+            .unwrap_or("Unknown title");
+        let stars = beatmap
+            .std_ratings
+            .first()
+            .map(|(_, rating)| *rating);
+
+        println!("{artist} - {title} [AR {}]", beatmap.approach_rate);
+        println!("  first osu!standard star rating entry: {stars:?}");
     }
+
+    Ok(())
 }
 ```
 
-🎯 More examples: Check the `examples/` directory for complete examples, or run `cargo run --example example_name` to see the actual effect.
-
-# 📚 Documentation
-
-- [Rust API Documentation](https://docs.rs/osynic_osudb)
-- [TypeScript/JavaScript Documentation](https://hakochest.github.io/osynic-osudb/)
-- [Deno Documentation](https://osynic-osudb.deno.dev)
-
-# ❤️ Acknowledgments
-
-This project has been reconstructed based on the [osu-db](https://crates.io/crates/osu-db) library with architectural optimizations, performance improvements, and version compatibility enhancements.
-
-Special thanks to the authors of [osu-db](https://crates.io/crates/osu-db)!
-
-The `osu-db` project is based on [Unlicense](licenses/LICENSE-osu-db), and the project licenses are placed in the `licenses/` directory.
-
-# 🤝 Contribution Guidelines
-
-## How to Contribute
-
-We welcome PRs and Issues! If you discover any issues or have improvement suggestions, please follow these guidelines:
-
-### Code Contribution Standards
-
-- **Coding Standards**: Follow [Rust official coding standards](https://doc.rust-lang.org/1.0.0/style/)
-- **Testing Requirements**: New features must include test cases
-- **Code Quality**: Run `cargo fmt` and `cargo clippy` before submitting
-- **Documentation Updates**: Update relevant documentation and examples as needed
-
-### Issue Submission Guidelines
-
-- Describe the specific scenario of the problem
-- Provide reproduction steps and error messages
-- Include relevant API endpoints and parameters if applicable
-
-## Development Setup
-
-<!-- markdownlint-disable MD029 -->
-1. Clone the repository:
+Runnable examples live in `examples/`:
 
 ```bash
-git clone https://github.com/osynicite/osynic_osudb.git
-cd osynic_osudb
+cargo run --example advanced
 ```
 
-2. Build the project:
+This example reads `osu!.db` from the current directory. A real database contains
+personal data and must not be committed to the repository.
+
+## WebAssembly quick start
+
+The npm package is `@osynicite/osynic-osudb`. The generated package currently
+targets bundlers such as Vite:
 
 ```bash
-cargo build
+npm install @osynicite/osynic-osudb
 ```
 
-3. Run tests:
+```ts
+import { OsuDB } from '@osynicite/osynic-osudb';
+
+const bytes = new Uint8Array(await file.arrayBuffer());
+const db = OsuDB.fromUint8Array(bytes);
+
+try {
+  const data = db.toObject();
+  console.log(`version=${data.version}, beatmaps=${data.beatmaps.length}`);
+} finally {
+  db.free();
+}
+```
+
+`toObject()` returns a plain JavaScript object. `DateTime<Utc>` fields serialize
+as RFC 3339 strings and can be passed to `new Date(value)`. See the
+[WASM documentation](wasm/README_EN.md) for the exported bindings, error handling,
+and build instructions.
+
+## Parsing and writing rules
+
+- `from_bytes` requires the whole input to be consumed. Truncated input, trailing
+  bytes, invalid tags, and overflowing length encodings return an error.
+- Low-level parsers such as `io::read::osudb` still return nom's remaining slice
+  for streaming use cases.
+- Writers select the layout from `OsuDB.version`. A round-trip after mutating an
+  entity is semantically equal, not necessarily byte-for-byte identical.
+- All public parse/write operations return `osynic_osudb::error::Error`.
+
+## Development
 
 ```bash
-cargo test
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features --locked -- -D warnings
+cargo test --all-features --locked
+cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
 ```
 
-4. Format code:
+- Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Coding-agent guide: [AGENTS.md](AGENTS.md)
+- Release notes: [CHANGELOG.md](CHANGELOG.md)
+- Rust API docs: [docs.rs/osynic_osudb](https://docs.rs/osynic_osudb)
 
-```bash
-cargo fmt
-```
+## Credits and license
 
-5. Lint with clippy:
+This project is a refactor of [osu-db](https://crates.io/crates/osu-db); thanks
+to its authors. The upstream Unlicense text is available at
+[licenses/LICENSE-osu-db](licenses/LICENSE-osu-db).
 
-```bash
-cargo clippy --all-targets --all-features
-```
-<!-- markdownlint-enable MD029 -->
-
-# 📜 License
-
-This project is open source under the [MIT License](LICENSE). Please respect the original author's copyright.
-
----
-
-<!-- markdownlint-disable MD036 -->
-**Made with ❤️ by the Osynicite team**
-<!-- markdownlint-enable MD036 -->
-
-For support, join us on [Discord](https://discord.gg/DRnZSES3BC)
+This project is licensed under the [MIT License](LICENSE).

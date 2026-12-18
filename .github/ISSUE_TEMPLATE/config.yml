@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Rust API 文档
+    url: https://docs.rs/osynic_osudb
+    about: 查看公开类型、函数和 feature 的 API 说明
+  - name: 项目文档与支持范围
+    url: https://github.com/Osynicite/osynic_osudb#readme
+    about: 先确认文件格式、Rust/WASM 支持矩阵和已知边界

@@ -1,0 +1,81 @@
+name: Bug report
+description: 报告解析、写回、WASM 绑定或文档中的可复现问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请勿上传包含个人信息或本地路径的真实 `osu!.db`；优先提供最小合成字节序列或脱敏夹具的生成方法。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 Issue，没有找到重复报告。
+          required: true
+        - label: 我没有在报告中附带私人数据库、账号令牌或其他敏感信息。
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本与提交
+      description: crate 版本或 commit SHA；WASM 请写 npm 包版本。
+      placeholder: "0.1.5 / commit abc1234"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 受影响部分
+      options:
+        - Rust 读取 (from_bytes / from_file)
+        - Rust 写入 (to_writer / save)
+        - WASM 绑定或 TypeScript 类型
+        - 文档或示例
+        - CI / 构建 / 其他
+    validations:
+      required: true
+  - type: input
+    id: database
+    attributes:
+      label: 文件类型与格式版本
+      description: 例如 osu!.db、collection.db、scores.db、.osr，以及 OsuDB.version 或 version 字段。
+      placeholder: "osu!.db, version 20250107"
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 操作系统、rustc 版本；WASM 请写浏览器、打包器及版本。
+      placeholder: "Windows 11, rustc 1.85.0, stable"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 给出最小且可重复的操作步骤或 Rust/TS 代码片段。
+      placeholder: |
+        1. 构造/上传 ...
+        2. 调用 ...
+        3. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与错误信息
+      description: 请粘贴完整错误或 panic 信息（先确认其中没有个人数据）。
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 可能相关的格式变更、排查记录或拟议修复。
