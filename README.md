@@ -104,6 +104,50 @@ try {
 字符串，可交给 `new Date(value)`。完整绑定、错误处理和构建方式见
 [WASM 文档](wasm/README.md)。
 
+## 命令行工具
+
+项目提供只读命令行工具 `osynic-osudb-cli`，适合终端使用，也适合由脚本或 Agent 以
+非交互方式调用。它支持 `osu!.db`、`collection.db`、`scores.db` 和独立 `.osr`，不会修改
+输入文件。
+
+从当前源码安装：
+
+```bash
+cargo install --path . --locked --bin osynic-osudb-cli
+```
+
+在包含此二进制的新版本发布到 crates.io 后，也可以直接安装：
+
+```bash
+cargo install osynic_osudb --locked --bin osynic-osudb-cli
+```
+
+常用命令：
+
+```bash
+# 人类可读总览
+osynic-osudb-cli inspect osu!.db
+
+# 所有命令都支持 --json，stdout 只输出稳定 JSON
+osynic-osudb-cli --json inspect collection.db
+osynic-osudb-cli --json beatmaps osu!.db --mode mania --artist ClariS --min-stars 4 --limit 20
+osynic-osudb-cli --json collections collection.db --hashes
+osynic-osudb-cli --json scores scores.db --limit 10 --limit-scores 5
+osynic-osudb-cli --json replay sample.osr --limit 20
+osynic-osudb-cli --json validate osu!.db
+osynic-osudb-cli export osu!.db --output beatmaps.json --pretty
+osynic-osudb-cli --help
+```
+
+约定：
+
+- `inspect` 按文件名或内容自动识别格式；未知文件名或内容存在歧义时使用 `--type osu|collection|scores|replay`。
+- `beatmaps` 支持 `--mode`、`--artist`、`--title`、`--creator`、`--min-stars`、`--offset` 与 `--limit`；`--limit 0` 表示不截断。
+- `collections` 的 `--hashes` 会包含全部谱面哈希；`scores` 的 `--limit` 控制谱面组数，`--limit-scores` 控制每组输出成绩数。
+- `validate` 只输出校验结果；解析失败时退出码为非零，错误写入 stderr。命令行参数错误由 clap 返回退出码 2，解析或 IO 错误返回 1。
+- 普通命令不会改写输入数据库。`export` 输出完整实体的 JSON；不指定 `--output` 时写到 stdout，指定文件时默认拒绝覆盖已有文件（需显式 `--force`），并拒绝覆盖输入文件。
+- `--json` 输出不夹杂日志或提示文字，便于 `jq` 或 Agent 直接解析。
+
 ## 解析与读写约定
 
 - `from_bytes` 要求输入被完整消费；截断、尾随字节、非法标签或溢出的长度编码会返回错误。

@@ -1,5 +1,13 @@
 # Change Log
 
+## Unreleased
+
+### Added
+
+- 新增只读 CLI 二进制 `osynic-osudb-cli`：`inspect`、`beatmaps`、`collections`、`scores`、
+  `replay`、`validate`、`export`；支持自动格式识别、筛选/分页、稳定 `--json` 输出、
+  非零错误退出码、防止覆盖输入/已有输出文件，以及 CLI 集成测试。
+
 ## [0.1.6] - 2026-12-18
 
 ### Fixed
