@@ -2,7 +2,6 @@ use crate::io::bit::Bit;
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(feature = "export", derive(tsify::Tsify))]
-#[cfg_attr(feature = "export", tsify(into_wasm_abi, from_wasm_abi))]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(u32)]
 pub enum StandardButton {

@@ -2,24 +2,24 @@ name: CI
 
 on:
   push:
-    branches: [ master, main ]
-    paths-ignore:
-      - '**.md'
-      - 'LICENSE'
-      - '.gitignore'
+    branches: [master, main]
   pull_request:
-    branches: [ master, main ]
-    paths-ignore:
-      - '**.md'
-      - 'LICENSE'
-      - '.gitignore'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
 
 jobs:
-  checks:
-    name: Checks
+  quality:
+    name: Format, lint and test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout sources
@@ -36,8 +36,50 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Check compilation
-        run: cargo check --all-features
+      - name: Run Clippy on all targets
+        run: cargo clippy --all-targets --all-features --locked -- -D warnings
 
-      - name: Run clippy
-        run: cargo clippy --all-features -- -D warnings
+      - name: Run tests
+        run: cargo test --all-features --locked
+
+  wasm:
+    name: WASM crate target check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Install stable toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasm
+
+      - name: Check WASM crate
+        run: cargo check --manifest-path wasm/Cargo.toml --locked --target wasm32-unknown-unknown
+
+  msrv:
+    name: Minimum supported Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Install MSRV toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.85.0"
+          components: rustfmt, clippy
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check MSRV build
+        run: cargo check --all-features --locked
+
+      - name: Run MSRV tests
+        run: cargo test --all-features --locked
