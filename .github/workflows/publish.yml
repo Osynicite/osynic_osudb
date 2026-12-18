@@ -151,9 +151,15 @@ jobs:
         run: node scripts/verify-release.mjs "$RELEASE_VERSION" --npm-package wasm/pkg/package.json
 
       - name: Publish npm package
+        id: npm-publish
         if: ${{ steps.status.outputs.npm_exists != 'true' }}
         run: npm publish --provenance --access public
         working-directory: wasm/pkg
+
+      - name: Explain npm OIDC permission failure
+        if: ${{ failure() && steps.npm-publish.outcome == 'failure' }}
+        run: |
+          echo "::error::npm rejected the OIDC publish request. Check the npm Trusted Publisher settings: repository Osynicite/osynic_osudb, workflow publish.yml, environment release, and especially enable 'Allow npm publish' under Allowed actions. Then rerun this same workflow and version; the already-published crate will be skipped."
 
   finalize:
     name: Tag and create GitHub Release
