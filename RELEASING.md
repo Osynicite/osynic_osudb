@@ -74,6 +74,10 @@ GitHub Actions OIDC 与短期凭证。`wasm/` 是同一 Cargo workspace 的成�
 3. **npm Trusted Publishing**
    - 在 <https://www.npmjs.com/package/@osynicite/osynic-osudb/access> 配置 Trusted Publisher：
      GitHub Actions、仓库 `Osynicite/osynic_osudb`、workflow `publish.yml`、environment `release`。
+   - **Allowed actions 必须勾选 `Allow npm publish`**（允许直接 `npm publish`）。npm 在
+     2026-09 之后创建的 Trusted Publisher 默认可能只允许 staged publishing；不勾选时
+     `npm publish` 会失败并返回 `403 OIDC permission denied for this action`，即使
+     repository、workflow 和 environment 都填对了。
    - 保持 2FA/维护者权限在 npm 侧受控。npm CLI 需要支持 Trusted Publishing；工作流使用
      Node.js 24，发布时会自动生成 provenance。
 4. **清理旧凭证（迁移完成后）**
@@ -194,6 +198,9 @@ git ls-remote --tags origin refs/tags/v0.1.6
 删除或重打 Tag 来“修复”。处理方式：
 
 1. 修复外部原因（registry 故障、npm 配置错误等）并确认所需提交仍是目标版本所在提交；
+   如果日志是 `403 OIDC permission denied for this action`，先检查 npm Trusted Publisher
+   的 workflow/environment 是否与 `publish.yml` / `release` 完全一致，再确认 Allowed
+   actions 中已勾选 `Allow npm publish`。
 2. 从 `master` 重新手动触发同一个 `Publish release` workflow，version 仍填同一个，`dry_run=false`；
 3. `preflight`/`publish` 中的 `scripts/release-status.mjs` 会查询两个 registry：
    - 已存在的 channel 会被跳过，不会重复发布；
