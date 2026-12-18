@@ -231,6 +231,9 @@ git ls-remote --tags origin refs/tags/v0.1.6
    等待约 5 分钟，直到两个 registry 都能查到该版本才创建 Tag/Release；不要因为短暂 404
    就重发 npm 或手工打 Tag。若等待超时，等 npm 可见后从原始 `release_commit` 再跑一次，
    publish job 会跳过两端已有版本，finalize 完成收尾。
+6. finalize 创建 annotated Tag 时会显式设置 GitHub Actions bot 的 Git 提交者身份；如果
+   日志出现 `Committer identity unknown`，不要手工打 Tag，修正工作流的 tag identity 后从
+   原始 `release_commit` 重跑，让 Tag 仍指向原发布提交。
 
 `concurrency` 使用相同 version 的组且 `cancel-in-progress: false`，避免两个发布任务同时
 写 registry。若版本号已经正式发布过，请准备一个新版本，不要试图覆盖 registry 中已有的
