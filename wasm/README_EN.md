@@ -1,6 +1,7 @@
 # Osynic Osudb for WebAssembly
 
 [![npm](https://img.shields.io/npm/v/@osynicite/osynic-osudb)](https://www.npmjs.com/package/@osynicite/osynic-osudb)
+[![npm downloads](https://img.shields.io/npm/dm/@osynicite/osynic-osudb)](https://www.npmjs.com/package/@osynicite/osynic-osudb)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
 English · [中文](README.md) · [Rust documentation](../README_EN.md)
