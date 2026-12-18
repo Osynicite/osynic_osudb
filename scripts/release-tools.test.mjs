@@ -9,6 +9,7 @@ import {
   buildWorkflowRunArgs,
   compareStableVersions,
   extractReleaseNotes,
+  normalizeNpmPackageMetadata,
   parseTriggerArgs,
 } from "./release-tools.mjs";
 
@@ -56,7 +57,7 @@ test("validates generated npm package metadata", () => {
     name: NPM_PACKAGE_NAME,
     version: "0.1.6",
     license: "MIT",
-    repository: { url: "https://github.com/osynicite/osynic_osudb" },
+    repository: { url: "https://github.com/Osynicite/osynic_osudb" },
     files: [
       "osynic_osudb_bg.wasm",
       "osynic_osudb.js",
@@ -66,6 +67,17 @@ test("validates generated npm package metadata", () => {
   };
   assert.doesNotThrow(() => assertNpmPackageMetadata(metadata, "0.1.6"));
   assert.throws(
+    () =>
+      assertNpmPackageMetadata(
+        {
+          ...metadata,
+          repository: { url: "https://github.com/osynicite/osynic_osudb" },
+        },
+        "0.1.6",
+      ),
+    /Unexpected npm repository URL/,
+  );
+  assert.throws(
     () => assertNpmPackageMetadata({ ...metadata, version: "0.1.5" }, "0.1.6"),
     /does not match/,
   );
@@ -73,6 +85,16 @@ test("validates generated npm package metadata", () => {
     () => assertNpmPackageMetadata({ ...metadata, files: [] }, "0.1.6"),
     /missing "osynic_osudb.js"/,
   );
+});
+
+test("normalizes generated npm repository metadata to the canonical casing", () => {
+  const normalized = normalizeNpmPackageMetadata({
+    repository: { type: "git", url: "https://github.com/osynicite/osynic_osudb" },
+  });
+  assert.deepEqual(normalized.repository, {
+    type: "git",
+    url: "https://github.com/Osynicite/osynic_osudb",
+  });
 });
 
 test("manual trigger defaults to dry-run and requires --live to publish", () => {

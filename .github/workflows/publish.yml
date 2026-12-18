@@ -112,6 +112,9 @@ jobs:
         run: wasm-pack build --release --target bundler --out-dir pkg --scope osynicite
         working-directory: wasm
 
+      - name: Normalize npm repository metadata for provenance
+        run: node scripts/normalize-npm-package.mjs wasm/pkg/package.json
+
       - name: Verify generated npm package
         run: node scripts/verify-release.mjs "$RELEASE_VERSION" --npm-package wasm/pkg/package.json
 
@@ -172,6 +175,10 @@ jobs:
         if: ${{ steps.status.outputs.npm_exists != 'true' }}
         run: wasm-pack build --release --target bundler --out-dir pkg --scope osynicite
         working-directory: wasm
+
+      - name: Normalize npm repository metadata for provenance
+        if: ${{ steps.status.outputs.npm_exists != 'true' }}
+        run: node scripts/normalize-npm-package.mjs wasm/pkg/package.json
 
       - name: Verify generated npm package
         if: ${{ steps.status.outputs.npm_exists != 'true' }}

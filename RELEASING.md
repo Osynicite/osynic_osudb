@@ -78,6 +78,10 @@ GitHub Actions OIDC 与短期凭证。`wasm/` 是同一 Cargo workspace 的成�
      2026-09 之后创建的 Trusted Publisher 默认可能只允许 staged publishing；不勾选时
      `npm publish` 会失败并返回 `403 OIDC permission denied for this action`，即使
      repository、workflow 和 environment 都填对了。
+   - provenance 校验要求生成的 `package.json` 的 `repository.url` 使用仓库的规范大小写
+     `https://github.com/Osynicite/osynic_osudb`；小写 owner 会触发
+     `422 ... Failed to validate repository information`。工作流会在 wasm-pack 构建后运行
+     `scripts/normalize-npm-package.mjs` 归一化该字段，源码里的 Cargo repository 也应保持规范大小写。
    - 保持 2FA/维护者权限在 npm 侧受控。npm CLI 需要支持 Trusted Publishing；工作流使用
      Node.js 24，发布时会自动生成 provenance。
 4. **清理旧凭证（迁移完成后）**
@@ -201,6 +205,10 @@ git ls-remote --tags origin refs/tags/v0.1.6
    如果日志是 `403 OIDC permission denied for this action`，先检查 npm Trusted Publisher
    的 workflow/environment 是否与 `publish.yml` / `release` 完全一致，再确认 Allowed
    actions 中已勾选 `Allow npm publish`。
+   如果日志是 `422 ... Error verifying sigstore provenance bundle: Failed to validate
+   repository information`，比较报错中 package.json 的 `repository.url` 与 provenance 的
+   仓库 URL（尤其是 owner 大小写）；运行 `scripts/normalize-npm-package.mjs` 并核对
+   Cargo workspace 的 repository 字段后重跑，同样不要重发已成功的 crate。
 2. 从 `master` 重新手动触发同一个 `Publish release` workflow，version 仍填同一个，`dry_run=false`；
    如果要恢复的是较早的发布提交（例如失败后 `master` 又合入了纯文档 PR），在干净且已同步的
    `master` 上使用 `--commit <发布时的完整 40 位提交 SHA>`：
