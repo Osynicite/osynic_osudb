@@ -58,6 +58,8 @@ cargo update
 版本发布只能走人工确认的 [发布流程](RELEASING.md)：先准备并合并版本 PR，再由维护者在
 GitHub Actions 手动指定版本并批准 `release` environment；不要在本地手动执行
 `cargo publish` 或 `npm publish` 绕过审核、Tag 和可恢复性检查。
+手动触发优先使用 `node scripts/trigger-release.mjs <version>`（默认 dry-run）；
+只有维护者明确要真实发布时才传 `--live`，且仍不得自动批准 environment 或绕过 Review。
 
 ## 测试策略
 

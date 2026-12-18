@@ -5,8 +5,10 @@ import {
   NPM_PACKAGE_NAME,
   assertNpmPackageMetadata,
   assertStableVersion,
+  buildWorkflowRunArgs,
   compareStableVersions,
   extractReleaseNotes,
+  parseTriggerArgs,
 } from "./release-tools.mjs";
 
 test("accepts stable SemVer release versions only", () => {
@@ -69,5 +71,51 @@ test("validates generated npm package metadata", () => {
   assert.throws(
     () => assertNpmPackageMetadata({ ...metadata, files: [] }, "0.1.6"),
     /missing "osynic_osudb.js"/,
+  );
+});
+
+test("manual trigger defaults to dry-run and requires --live to publish", () => {
+  assert.deepEqual(parseTriggerArgs(["0.1.6"]), {
+    help: false,
+    version: "0.1.6",
+    live: false,
+    dryRun: true,
+    watch: false,
+  });
+  assert.deepEqual(parseTriggerArgs(["0.1.6", "--live", "--watch"]), {
+    help: false,
+    version: "0.1.6",
+    live: true,
+    dryRun: false,
+    watch: true,
+  });
+  assert.deepEqual(parseTriggerArgs(["--help"]), { help: true });
+  assert.throws(() => parseTriggerArgs([]), /Missing release version/);
+  assert.throws(() => parseTriggerArgs(["0.1.6", "--dry-run", "--live"]), /cannot be combined/);
+  assert.throws(() => parseTriggerArgs(["0.1.6", "--unknown"]), /Unknown option/);
+  assert.throws(() => parseTriggerArgs(["0.1.6", "0.1.7"]), /Unexpected extra argument/);
+  assert.throws(() => parseTriggerArgs(["v0.1.6"]), /Invalid release version/);
+});
+
+test("builds the gh workflow dispatch arguments from validated options", () => {
+  assert.deepEqual(
+    buildWorkflowRunArgs({ version: "0.1.6", dryRun: true }),
+    [
+      "workflow",
+      "run",
+      "publish.yml",
+      "--repo",
+      "Osynicite/osynic_osudb",
+      "--ref",
+      "master",
+      "-f",
+      "version=0.1.6",
+      "-f",
+      "dry_run=true",
+    ],
+  );
+  assert.equal(
+    buildWorkflowRunArgs({ version: "0.1.6", dryRun: false }).at(-1),
+    "dry_run=false",
   );
 });

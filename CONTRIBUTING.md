@@ -51,6 +51,9 @@ wasm-pack build --release --target bundler --out-dir pkg --scope osynicite
 发布必须由维护者人工指定版本并经过 `release` environment 审批，**普通 PR 合并不会发布**。
 版本准备、`workflow_dispatch` 试跑/正式发布、registry 配置与失败恢复步骤统一见
 [RELEASING.md](RELEASING.md)。不要直接在本地执行 `cargo publish` 或 `npm publish`。
+准备并合并版本 PR 后，推荐使用 `node scripts/trigger-release.mjs 0.1.6` 做只读试跑，
+确认后显式运行 `node scripts/trigger-release.mjs 0.1.6 --live`，再到 GitHub 批准
+`release` environment；脚本默认 dry-run 且绝不自动审批。
 `wasm/` 通过 Cargo workspace 继承根 `[workspace.package]` 的版本；只需维护根版本号和根
 `Cargo.lock`，不要再创建嵌套锁文件。
 
