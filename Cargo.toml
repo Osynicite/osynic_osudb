@@ -11,7 +11,7 @@ authors = [
 ]
 license = "MIT"
 homepage = "https://osynicite.deno.dev"
-repository = "https://github.com/osynicite/osynic_osudb"
+repository = "https://github.com/Osynicite/osynic_osudb"
 
 [package]
 name = "osynic_osudb"

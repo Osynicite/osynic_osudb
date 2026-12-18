@@ -3,6 +3,7 @@ export const WASM_PACKAGE_NAME = "osynic-osudb";
 export const NPM_PACKAGE_NAME = "@osynicite/osynic-osudb";
 export const RELEASE_REPO = "Osynicite/osynic_osudb";
 export const RELEASE_WORKFLOW = "publish.yml";
+export const CANONICAL_REPOSITORY_URL = "https://github.com/Osynicite/osynic_osudb";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
@@ -88,8 +89,14 @@ export function assertNpmPackageMetadata(metadata, version) {
     throw new Error(`Unexpected npm package license "${metadata.license}".`);
   }
   const repositoryUrl = String(metadata.repository?.url ?? "");
-  if (!/^https:\/\/github\.com\/osynicite\/osynic_osudb(?:\.git)?\/?$/i.test(repositoryUrl)) {
-    throw new Error(`Unexpected npm repository URL "${repositoryUrl}".`);
+  const normalizedRepositoryUrl = repositoryUrl
+    .replace(/^git\+/, "")
+    .replace(/\.git\/?$/, "")
+    .replace(/\/$/, "");
+  if (normalizedRepositoryUrl !== CANONICAL_REPOSITORY_URL) {
+    throw new Error(
+      `Unexpected npm repository URL "${repositoryUrl}"; expected "${CANONICAL_REPOSITORY_URL}" for provenance.`,
+    );
   }
   const files = Array.isArray(metadata.files) ? metadata.files : [];
   for (const required of NPM_FILES) {
@@ -97,6 +104,15 @@ export function assertNpmPackageMetadata(metadata, version) {
       throw new Error(`Generated npm package is missing "${required}" in files.`);
     }
   }
+}
+
+export function normalizeNpmPackageMetadata(metadata) {
+  metadata.repository = {
+    ...(metadata.repository ?? {}),
+    type: "git",
+    url: CANONICAL_REPOSITORY_URL,
+  };
+  return metadata;
 }
 
 export function parseTriggerArgs(args) {
