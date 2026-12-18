@@ -232,25 +232,46 @@ jobs:
           done
           exit 1
 
-      - name: Create annotated tag if absent
+      - name: Create annotated tag if absent via GitHub API
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
-          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            tagged_commit="$(git rev-list -n 1 "refs/tags/${tag}")"
+          ref_path="repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}"
+          if ref_json="$(gh api "${ref_path}" 2>/dev/null)"; then
+            object_type="$(jq -r '.object.type' <<<"${ref_json}")"
+            object_sha="$(jq -r '.object.sha' <<<"${ref_json}")"
+            if [ "${object_type}" = "tag" ]; then
+              tagged_commit="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${object_sha}" --jq '.object.sha')"
+            elif [ "${object_type}" = "commit" ]; then
+              tagged_commit="${object_sha}"
+            else
+              echo "::error::Tag ${tag} has unsupported object type ${object_type}."
+              exit 1
+            fi
             if [ "${tagged_commit}" != "${RELEASE_COMMIT}" ]; then
               echo "::error::Tag ${tag} exists at ${tagged_commit}, not at ${RELEASE_COMMIT}."
               exit 1
             fi
             echo "Tag ${tag} already points at this release commit."
           else
-            git -c user.name="github-actions[bot]" \
-                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                -c tag.gpgsign=false \
-                tag -a "${tag}" -m "Release ${tag}" "${RELEASE_COMMIT}"
-            git push origin "refs/tags/${tag}"
+            tag_payload="$(jq -n \
+              --arg tag "${tag}" \
+              --arg message "Release ${tag}" \
+              --arg sha "${RELEASE_COMMIT}" \
+              '{tag: $tag, message: $message, object: $sha, type: "commit",
+                tagger: {name: "github-actions[bot]",
+                         email: "41898282+github-actions[bot]@users.noreply.github.com",
+                         date: (now | todateiso8601)}}')"
+            tag_object_sha="$(printf '%s' "${tag_payload}" \
+              | gh api "repos/${GITHUB_REPOSITORY}/git/tags" --input - --jq '.sha')"
+            ref_payload="$(jq -n \
+              --arg ref "refs/tags/${tag}" \
+              --arg sha "${tag_object_sha}" \
+              '{ref: $ref, sha: $sha}')"
+            printf '%s' "${ref_payload}" \
+              | gh api "repos/${GITHUB_REPOSITORY}/git/refs" --input - --jq '.ref'
           fi
 
       - name: Create GitHub Release with changelog notes
