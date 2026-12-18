@@ -87,6 +87,10 @@ GitHub Actions OIDC 与短期凭证。`wasm/` 是同一 Cargo workspace 的成�
 4. **清理旧凭证（迁移完成后）**
    - 不再需要 `NPM_TOKEN`、`CARGO_REGISTRY_TOKEN` 或旧的手动发布 Token；删除对应
      GitHub Secrets，并在 crates.io/npm 撤销不再使用的长期 Token。
+   - 常规发布不需要 `RELEASE_TAG_TOKEN`。只有在恢复**旧发布提交且其 workflow 文件与
+     master 不一致**时才可能需要它（见失败恢复第 6 点）：创建仅限本仓库的 fine-grained
+     PAT，权限为 Contents: Read and write、Workflows: Read and write，保存为环境 secret
+     `RELEASE_TAG_TOKEN`。没有它时也可由维护者在原始发布提交手动创建 Tag 后重跑 finalize。
 5. **基线 Tag**
    - 仓库已回填 `v0.1.5` 到当时发布 `0.1.5` 的提交。之后所有正式发布均由工作流创建
      `vX.Y.Z`，必须以该 Tag 为发布提交的准确来源。
@@ -231,12 +235,18 @@ git ls-remote --tags origin refs/tags/v0.1.6
    等待约 5 分钟，直到两个 registry 都能查到该版本才创建 Tag/Release；不要因为短暂 404
    就重发 npm 或手工打 Tag。若等待超时，等 npm 可见后从原始 `release_commit` 再跑一次，
    publish job 会跳过两端已有版本，finalize 完成收尾。
-6. finalize 通过 GitHub Git Data API 创建 annotated Tag 与 ref，而不是 `git push` Tag：
-   默认 `GITHUB_TOKEN` 不能获得 `workflows` 权限，若发布提交相对远端分支改过
-   `.github/workflows/*`，git push 会报 `refusing to allow a GitHub App to create or update
-   workflow ... without workflows permission`；API 创建 tag object/ref 不需要该权限，也避免
-   runner 无 Git committer identity 的问题。若日志出现这些错误，不要手工补 Tag；修正工作流
-   后从原始 `release_commit` 重跑，由 finalize 幂等完成。
+6. finalize 通过 GitHub Git Data API 创建 annotated Tag object 与 ref（避免 runner 无 Git
+   committer identity 的问题）。但默认 `GITHUB_TOKEN` 是 GitHub App token，**仍然不能获得
+   独立的 `workflows` 权限**：当 Tag 目标提交的 `.github/workflows/*` 与默认分支最新提交
+   不一致时，git push 会报 `refusing to allow a GitHub App to create or update workflow ...
+   without workflows permission`，API 创建 ref 会报 `Resource not accessible by integration
+   (HTTP 403)`。常规发布从 master 当前提交打 Tag 时 workflow 文件一致，用默认
+   `GITHUB_TOKEN` 即可；恢复旧发布提交时，二选一：
+   - 在 `release` environment（或仓库 secrets）配置可选的 `RELEASE_TAG_TOKEN`（fine-grained
+     PAT：本仓库 Contents: RW + Workflows: RW）；工作流优先使用它，没有则回退 GITHUB_TOKEN；
+   - 或由有 workflows 权限的维护者在原始发布提交创建 annotated Tag（不得移动已有 Tag），
+     然后从原始 `release_commit` 重跑 workflow；finalize 会核对已有 Tag 的目标并继续创建
+     GitHub Release。不要临时改 workflow 绕过权限或把 Tag 打到别的提交。
 
 `concurrency` 使用相同 version 的组且 `cancel-in-progress: false`，避免两个发布任务同时
 写 registry。若版本号已经正式发布过，请准备一个新版本，不要试图覆盖 registry 中已有的
