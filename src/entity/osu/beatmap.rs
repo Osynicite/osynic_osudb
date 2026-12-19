@@ -3,7 +3,7 @@ use crate::entity::osu::field::mode::Mode;
 use crate::entity::osu::field::rank::RankedStatus;
 use crate::entity::osu::field::star::StarRatings;
 use crate::entity::osu::field::time::TimingPoint;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(feature = "export", derive(tsify::Tsify))]
@@ -23,7 +23,7 @@ pub struct Beatmap {
     pub slider_count: u16,
     pub spinner_count: u16,
     #[cfg_attr(feature = "export", tsify(type = "string"))]
-    pub last_modified: DateTime<Utc>,
+    pub last_modified: Timestamp,
     pub approach_rate: f32,
     pub circle_size: f32,
     pub hp_drain: f32,
@@ -52,11 +52,11 @@ pub struct Beatmap {
     pub online_offset: u16,
     pub title_font: Option<String>,
     #[cfg_attr(feature = "export", tsify(type = "string | null"))]
-    pub last_played: Option<DateTime<Utc>>,
+    pub last_played: Option<Timestamp>,
     pub is_osz2: bool,
     pub folder_name: Option<String>,
     #[cfg_attr(feature = "export", tsify(type = "string"))]
-    pub last_online_check: DateTime<Utc>,
+    pub last_online_check: Timestamp,
     pub ignore_sounds: bool,
     pub ignore_skin: bool,
     pub disable_storyboard: bool,
@@ -83,7 +83,7 @@ impl Default for Beatmap {
             hitcircle_count: 0,
             slider_count: 0,
             spinner_count: 0,
-            last_modified: Utc::now(),
+            last_modified: Timestamp::now(),
             approach_rate: 0.0,
             circle_size: 0.0,
             hp_drain: 0.0,
@@ -114,7 +114,7 @@ impl Default for Beatmap {
             last_played: None,
             is_osz2: false,
             folder_name: None,
-            last_online_check: Utc::now(),
+            last_online_check: Timestamp::now(),
             ignore_sounds: false,
             ignore_skin: false,
             disable_storyboard: false,

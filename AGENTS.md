@@ -30,8 +30,9 @@
    新循环需沿用“以剩余字节数为容量上界”等安全做法。
 4. **公开错误类型不要 panic。** 返回 `Error`；测试中可以使用 `expect`，库代码不要新增
    对不可信数据的 `unwrap()`。
-5. **保持 WASM 类型诚实。** `toObject()` 经 `serde_wasm_bindgen` 序列化：时间字段是
-   RFC 3339 字符串，`Option` 是 `null`。改字段类型时同步 `tsify` 注解、示例和
+5. **保持 WASM 类型诚实。** 时间类型统一使用 `jiff::Timestamp`（不要重新引入 chrono）；
+   `toObject()` 经 `serde_wasm_bindgen` 序列化：时间字段是 RFC 3339 字符串，`Option` 是
+   `null`。改字段类型时同步 `tsify` 注解、示例和
    `wasm/README*.md`。
 6. **不要提交私人数据或生成物。** 根目录 `osu!.db`、`archive/`、`target/`、
    `wasm/target/`、`wasm/pkg/` 不进入 Git。不要为了测试把真实数据库加入仓库；

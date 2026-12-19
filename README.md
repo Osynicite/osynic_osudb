@@ -100,7 +100,7 @@ try {
 }
 ```
 
-`toObject()` 返回普通 JavaScript 对象；`DateTime<Utc>` 字段序列化为 RFC 3339
+`toObject()` 返回普通 JavaScript 对象；`jiff::Timestamp` 字段序列化为 RFC 3339
 字符串，可交给 `new Date(value)`。完整绑定、错误处理和构建方式见
 [WASM 文档](wasm/README.md)。
 

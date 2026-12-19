@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, TimeZone, Utc};
+use jiff::Timestamp;
 use nom::{
     Err as NomErr, IResult, Needed, Parser,
     bytes::complete::{tag, take, take_while, take_while1},
@@ -264,22 +264,34 @@ pub fn beatmap(bytes: &[u8], version: u32) -> IResult<&[u8], Beatmap> {
     Ok((rem, beatmap))
 }
 
-pub fn windows_ticks_to_datetime(ticks: u64) -> DateTime<Utc> {
-    let epoch = Utc.with_ymd_and_hms(1, 1, 1, 0, 0, 0).unwrap();
-    epoch
-        + Duration::microseconds((ticks / 10) as i64)
-        + Duration::nanoseconds((ticks % 10 * 100) as i64)
+const WINDOWS_EPOCH_UNIX_SECONDS: i64 = -62_135_596_800;
+const WINDOWS_TICKS_PER_SECOND: u64 = 10_000_000;
+
+pub fn windows_ticks_to_datetime(ticks: u64) -> std::result::Result<Timestamp, jiff::Error> {
+    let whole_seconds = (ticks / WINDOWS_TICKS_PER_SECOND) as i64;
+    let subsecond_nanos = i128::from(ticks % WINDOWS_TICKS_PER_SECOND) * 100;
+    let unix_nanos =
+        i128::from(whole_seconds + WINDOWS_EPOCH_UNIX_SECONDS) * 1_000_000_000 + subsecond_nanos;
+    Timestamp::from_nanosecond(unix_nanos)
 }
 
-pub fn datetime(bytes: &[u8]) -> IResult<&[u8], DateTime<Utc>> {
-    map(long, windows_ticks_to_datetime).parse(bytes)
+pub fn datetime(bytes: &[u8]) -> IResult<&[u8], Timestamp> {
+    map_res(long, |ticks| {
+        windows_ticks_to_datetime(ticks)
+            .map_err(|_| "Windows timestamp is outside the supported range")
+    })
+    .parse(bytes)
 }
 
-pub fn datetime_to_windows_ticks(datetime: &DateTime<Utc>) -> u64 {
-    let epoch = Utc.with_ymd_and_hms(1, 1, 1, 0, 0, 0).unwrap();
-    let duration = datetime.signed_duration_since(epoch);
-    let ticks_since: i64 = (duration * 10).num_microseconds().unwrap_or(0);
-    ticks_since.max(0) as u64
+pub fn datetime_to_windows_ticks(datetime: &Timestamp) -> u64 {
+    let unix_nanos =
+        i128::from(datetime.as_second()) * 1_000_000_000 + i128::from(datetime.subsec_nanosecond());
+    let windows_nanos = unix_nanos - i128::from(WINDOWS_EPOCH_UNIX_SECONDS) * 1_000_000_000;
+    if windows_nanos <= 0 {
+        0
+    } else {
+        (windows_nanos / 100) as u64
+    }
 }
 
 pub fn uleb(bytes: &[u8]) -> IResult<&[u8], usize> {
