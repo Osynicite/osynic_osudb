@@ -34,7 +34,7 @@ plain JavaScript objects. They do not expose writing.
 
 ```toml
 [dependencies]
-osynic_osudb = "0.1.6"
+osynic_osudb = "0.1.7"
 ```
 
 Rust 1.85 or newer is required (edition 2024).

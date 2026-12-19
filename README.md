@@ -30,7 +30,7 @@ WebAssembly 绑定目前只暴露读取/转换为 JavaScript 对象的接口，�
 
 ```toml
 [dependencies]
-osynic_osudb = "0.1.6"
+osynic_osudb = "0.1.7"
 ```
 
 要求 Rust 1.85 及以上（edition 2024）。
