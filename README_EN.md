@@ -106,7 +106,7 @@ try {
 }
 ```
 
-`toObject()` returns a plain JavaScript object. `DateTime<Utc>` fields serialize
+`toObject()` returns a plain JavaScript object. `jiff::Timestamp` fields serialize
 as RFC 3339 strings and can be passed to `new Date(value)`. See the
 [WASM documentation](wasm/README_EN.md) for the exported bindings, error handling,
 and build instructions.

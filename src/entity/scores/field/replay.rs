@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::entity::osu::field::mode::Mode;
@@ -25,7 +25,7 @@ pub struct Replay {
     pub mods: ModSet,
     pub life_graph: Option<String>,
     #[cfg_attr(feature = "export", tsify(type = "string"))]
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: Timestamp,
     pub replay_data: Option<Vec<Action>>,
     pub raw_replay_data: Option<Vec<u8>>,
     pub online_score_id: u64,

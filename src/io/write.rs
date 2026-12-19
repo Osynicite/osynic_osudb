@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
@@ -120,7 +120,7 @@ writer!(u64 [this,out] out.write_all(&this.to_le_bytes())?);
 writer!(f32 [this,out] this.to_bits().wr(out)?);
 writer!(f64 [this,out] this.to_bits().wr(out)?);
 writer!(bool [this,out] (if *this {1_u8} else {0_u8}).wr(out)?);
-writer!(DateTime<Utc> [this,out] datetime_to_windows_ticks(this).wr(out)?);
+writer!(Timestamp [this,out] datetime_to_windows_ticks(this).wr(out)?);
 writer!(usize [this,out] {
     let mut this=*this;
     loop {

@@ -1,11 +1,11 @@
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use osynic_osudb::entity::osu::field::modification::ModSet;
 use osynic_osudb::entity::osu::field::time::TimingPoint;
 use osynic_osudb::prelude::*;
 
-pub fn timestamp(second: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2024, 5, 6, 7, 8, second)
-        .single()
+pub fn timestamp(second: u32) -> Timestamp {
+    format!("2024-05-06T07:08:{second:02}Z")
+        .parse()
         .expect("test timestamp is valid")
 }
 

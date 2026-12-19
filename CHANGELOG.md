@@ -1,5 +1,14 @@
 # Change Log
 
+## Unreleased
+
+### Changed
+
+- **Breaking:** 公开时间字段从 `chrono::DateTime<Utc>` 迁移为 `jiff::Timestamp`，移除
+  `chrono` 依赖。`windows_ticks_to_datetime` / `datetime` 现在使用 `Timestamp`，ticks 超出
+  jiff 可表示范围时返回错误，不再回绕；写入保持 100ns 精度，year 1 之前仍夹到 0。
+  WASM/JSON 时间序列化仍为 RFC 3339 字符串。
+
 ## [0.1.7] - 2026-12-19
 
 ### Added
