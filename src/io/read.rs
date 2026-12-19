@@ -267,6 +267,11 @@ pub fn beatmap(bytes: &[u8], version: u32) -> IResult<&[u8], Beatmap> {
 const WINDOWS_EPOCH_UNIX_SECONDS: i64 = -62_135_596_800;
 const WINDOWS_TICKS_PER_SECOND: u64 = 10_000_000;
 
+/// Convert Windows ticks (100ns units since 0001-01-01T00:00:00Z) to a UTC
+/// [`Timestamp`].
+///
+/// Returns a [`jiff::Error`] when the resulting instant is outside jiff's
+/// supported range instead of wrapping or clamping the value.
 pub fn windows_ticks_to_datetime(ticks: u64) -> std::result::Result<Timestamp, jiff::Error> {
     let whole_seconds = (ticks / WINDOWS_TICKS_PER_SECOND) as i64;
     let subsecond_nanos = i128::from(ticks % WINDOWS_TICKS_PER_SECOND) * 100;
@@ -275,6 +280,9 @@ pub fn windows_ticks_to_datetime(ticks: u64) -> std::result::Result<Timestamp, j
     Timestamp::from_nanosecond(unix_nanos)
 }
 
+/// Parse a little-endian `u64` Windows timestamp from `bytes`.
+///
+/// Out-of-range values are returned as a parser error.
 pub fn datetime(bytes: &[u8]) -> IResult<&[u8], Timestamp> {
     map_res(long, |ticks| {
         windows_ticks_to_datetime(ticks)
@@ -283,6 +291,10 @@ pub fn datetime(bytes: &[u8]) -> IResult<&[u8], Timestamp> {
     .parse(bytes)
 }
 
+/// Convert a UTC [`Timestamp`] to Windows ticks.
+///
+/// Sub-100ns precision is truncated, and timestamps before the Windows epoch
+/// (year 1) are clamped to zero.
 pub fn datetime_to_windows_ticks(datetime: &Timestamp) -> u64 {
     let unix_nanos =
         i128::from(datetime.as_second()) * 1_000_000_000 + i128::from(datetime.subsec_nanosecond());

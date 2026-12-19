@@ -5,9 +5,9 @@
 [![docs.rs](https://img.shields.io/docsrs/osynic_osudb)](https://docs.rs/osynic_osudb)
 [![npm](https://img.shields.io/npm/v/@osynicite/osynic-osudb)](https://www.npmjs.com/package/@osynicite/osynic-osudb)
 [![npm downloads](https://img.shields.io/npm/dm/@osynicite/osynic-osudb)](https://www.npmjs.com/package/@osynicite/osynic-osudb)
-[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/Osynicite/osynic_osudb/blob/master/LICENSE)
 
-English · [中文](README.md)
+English · [中文](https://github.com/Osynicite/osynic_osudb/blob/master/README.md)
 
 `osynic_osudb` is a Rust library for reading and writing local osu! database files.
 It is a refactor of [osu-db](https://crates.io/crates/osu-db) and also ships
@@ -34,7 +34,7 @@ plain JavaScript objects. They do not expose writing.
 
 ```toml
 [dependencies]
-osynic_osudb = "0.1.7"
+osynic_osudb = "0.1.8"
 ```
 
 Rust 1.85 or newer is required (edition 2024).
@@ -108,7 +108,7 @@ try {
 
 `toObject()` returns a plain JavaScript object. `jiff::Timestamp` fields serialize
 as RFC 3339 strings and can be passed to `new Date(value)`. See the
-[WASM documentation](wasm/README_EN.md) for the exported bindings, error handling,
+[WASM documentation](https://github.com/Osynicite/osynic_osudb/blob/master/wasm/README_EN.md) for the exported bindings, error handling,
 and build instructions.
 
 ## Command-line interface
@@ -179,6 +179,10 @@ Conventions:
   for streaming use cases.
 - Writers select the layout from `OsuDB.version`. A round-trip after mutating an
   entity is semantically equal, not necessarily byte-for-byte identical.
+- `save` / `to_file` serialize the full payload first, then flush and sync a
+  same-directory temporary file before replacing the destination; failures keep
+  the old file and remove the temporary file. `to_writer` is a low-level
+  streaming API and does not flush, close, or provide replacement guarantees.
 - All public parse/write operations return `osynic_osudb::error::Error`.
 
 ## Development
@@ -188,19 +192,21 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+RUSTDOCFLAGS="-D warnings" cargo doc -p osynic_osudb --no-deps --all-features --locked
 node --test scripts/release-tools.test.mjs
 ```
 
-- Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
-- Release process: [RELEASING.md](RELEASING.md)
-- Coding-agent guide: [AGENTS.md](AGENTS.md)
-- Release notes: [CHANGELOG.md](CHANGELOG.md)
+- Contribution workflow: [CONTRIBUTING.md](https://github.com/Osynicite/osynic_osudb/blob/master/CONTRIBUTING.md)
+- Release process: [RELEASING.md](https://github.com/Osynicite/osynic_osudb/blob/master/RELEASING.md)
+- Migration guide: [MIGRATION.md](https://github.com/Osynicite/osynic_osudb/blob/master/MIGRATION.md)
+- Coding-agent guide: [AGENTS.md](https://github.com/Osynicite/osynic_osudb/blob/master/AGENTS.md)
+- Release notes: [CHANGELOG.md](https://github.com/Osynicite/osynic_osudb/blob/master/CHANGELOG.md)
 - Rust API docs: [docs.rs/osynic_osudb](https://docs.rs/osynic_osudb)
 
 ## Credits and license
 
 This project is a refactor of [osu-db](https://crates.io/crates/osu-db); thanks
 to its authors. The upstream Unlicense text is available at
-[licenses/LICENSE-osu-db](licenses/LICENSE-osu-db).
+[licenses/LICENSE-osu-db](https://github.com/Osynicite/osynic_osudb/blob/master/licenses/LICENSE-osu-db).
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](https://github.com/Osynicite/osynic_osudb/blob/master/LICENSE).

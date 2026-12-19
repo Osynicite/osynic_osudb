@@ -4,12 +4,20 @@
 //! allowing it to be used in JavaScript/TypeScript environments.
 
 use js_sys::Uint8Array;
+use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 // Re-export main types for WASM
 use crate::entity::collection::collectiondb::CollectionDB as InnerCollectionDB;
 use crate::entity::osu::osudb::OsuDB as InnerOsuDB;
 use crate::entity::scores::scoresdb::ScoresDB as InnerScoresDB;
+
+fn to_js_object<T: Serialize>(value: &T) -> Result<JsValue, JsValue> {
+    let serializer = serde_wasm_bindgen::Serializer::new().serialize_missing_as_null(true);
+    value
+        .serialize(&serializer)
+        .map_err(|error| JsValue::from_str(&format!("Serialization error: {error}")))
+}
 
 // Configure console error panic hook for better debugging
 #[wasm_bindgen(start)]
@@ -42,10 +50,12 @@ impl OsuDB {
     }
 
     /// Get the parsed data as a JavaScript object
+    ///
+    /// `None` values are emitted as `null`, matching the generated TypeScript
+    /// types (including nullable timestamps).
     #[wasm_bindgen(js_name = toObject)]
     pub fn to_object(&self) -> Result<JsValue, JsValue> {
-        serde_wasm_bindgen::to_value(&self.inner)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        to_js_object(&self.inner)
     }
 }
 
@@ -74,10 +84,12 @@ impl ScoresDB {
     }
 
     /// Get the parsed data as a JavaScript object
+    ///
+    /// `None` values are emitted as `null`, matching the generated TypeScript
+    /// types (including nullable timestamps).
     #[wasm_bindgen(js_name = toObject)]
     pub fn to_object(&self) -> Result<JsValue, JsValue> {
-        serde_wasm_bindgen::to_value(&self.inner)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        to_js_object(&self.inner)
     }
 }
 
@@ -108,10 +120,12 @@ impl CollectionDB {
     }
 
     /// Get the parsed data as a JavaScript object
+    ///
+    /// `None` values are emitted as `null`, matching the generated TypeScript
+    /// types (including nullable timestamps).
     #[wasm_bindgen(js_name = toObject)]
     pub fn to_object(&self) -> Result<JsValue, JsValue> {
-        serde_wasm_bindgen::to_value(&self.inner)
-            .map_err(|e| JsValue::from_str(&format!("Serialization error: {}", e)))
+        to_js_object(&self.inner)
     }
 }
 

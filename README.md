@@ -30,7 +30,7 @@ WebAssembly 绑定目前只暴露读取/转换为 JavaScript 对象的接口，�
 
 ```toml
 [dependencies]
-osynic_osudb = "0.1.7"
+osynic_osudb = "0.1.8"
 ```
 
 要求 Rust 1.85 及以上（edition 2024）。
@@ -168,6 +168,8 @@ osynic-osudb-cli --help
 - `from_bytes` 要求输入被完整消费；截断、尾随字节、非法标签或溢出的长度编码会返回错误。
 - 低层解析函数（如 `io::read::osudb`）仍返回 nom 的剩余切片，供流式场景使用。
 - 写入器按 `OsuDB.version` 选择字段布局。改变实体数据后，往返读写不保证字节级相同，但应保持语义相等。
+- `save` / `to_file` 先完整序列化，再经同目录临时文件 flush、sync 后替换目标；失败会保留旧文件并清理临时文件。
+  `to_writer` 是低层流式接口，不负责 flush/close，也不提供替换保证。
 - 错误统一为 `osynic_osudb::error::Error`。
 
 ## 开发
@@ -177,11 +179,13 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+RUSTDOCFLAGS="-D warnings" cargo doc -p osynic_osudb --no-deps --all-features --locked
 node --test scripts/release-tools.test.mjs
 ```
 
 - 贡献流程：[CONTRIBUTING.md](CONTRIBUTING.md)
 - 发布流程：[RELEASING.md](RELEASING.md)
+- 0.1.8 迁移指南：[MIGRATION.md](MIGRATION.md)
 - 编码 Agent 指引：[AGENTS.md](AGENTS.md)
 - 变更记录：[CHANGELOG.md](CHANGELOG.md)
 - Rust API：[docs.rs/osynic_osudb](https://docs.rs/osynic_osudb)

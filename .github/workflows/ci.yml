@@ -42,6 +42,60 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --all-features --locked
 
+      - name: Check rustdoc
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc -p osynic_osudb --no-deps --all-features --locked
+
+  windows:
+    name: Windows tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v5
+
+      - name: Install stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run tests on Windows
+        run: cargo test --workspace --all-features --locked
+
+  wasm-contract:
+    name: WASM JS contract tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v5
+
+      - name: Install stable toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: wasm-pack
+
+      - name: Build Node WASM package
+        run: wasm-pack build wasm --release --target nodejs --out-dir "$RUNNER_TEMP/wasm-node" --scope osynicite
+
+      - name: Run WASM JS contract tests
+        env:
+          WASM_PKG_DIR: ${{ runner.temp }}/wasm-node
+        run: node --test wasm/tests/contract.test.mjs
+
   wasm:
     name: WASM crate target check
     runs-on: ubuntu-latest

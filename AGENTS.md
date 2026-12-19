@@ -32,11 +32,16 @@
    对不可信数据的 `unwrap()`。
 5. **保持 WASM 类型诚实。** 时间类型统一使用 `jiff::Timestamp`（不要重新引入 chrono）；
    `toObject()` 经 `serde_wasm_bindgen` 序列化：时间字段是 RFC 3339 字符串，`Option` 是
-   `null`。改字段类型时同步 `tsify` 注解、示例和
-   `wasm/README*.md`。
+   `null`（必须经 `to_js_object` 的 missing-as-null serializer，不能用默认会产出 `undefined`
+   的 `to_value`）。改字段类型时同步 `tsify` 注解、示例、`wasm/README*.md` 与
+   `wasm/tests/contract.test.mjs`；`tests/wasm_fixtures.rs` 保证提交的契约 fixture 与生成器同步。
 6. **不要提交私人数据或生成物。** 根目录 `osu!.db`、`archive/`、`target/`、
    `wasm/target/`、`wasm/pkg/` 不进入 Git。不要为了测试把真实数据库加入仓库；
    把最小化合成输入写入 `tests/`。
+7. **路径写入必须安全。** `OsuDB::save` / `ScoresDB::save` / `CollectionDB::to_file` /
+   `Replay::save` 必须保持“完整序列化 → 同目录临时文件 → flush/sync → rename”的顺序，
+   失败时保留旧文件并清理临时文件；不要改回直接 `File::create`。`to_writer` 只提供低层流式
+   写入，不承诺 flush/close 或原子替换。相关测试在 `tests/write_safety.rs`。
 
 ## 常用命令
 
@@ -47,8 +52,12 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo check -p osynic-osudb --locked --target wasm32-unknown-unknown
+RUSTDOCFLAGS="-D warnings" cargo doc -p osynic_osudb --no-deps --all-features --locked
 node --test scripts/release-tools.test.mjs
 ```
+
+设置 `WASM_PKG_DIR` 指向 `wasm-pack build wasm --release --target nodejs ...` 的输出目录后，
+运行 `node --test wasm/tests/contract.test.mjs` 验证 JS 侧的 `null` / RFC 3339 契约。
 
 本地快速验证至少运行 fmt、clippy、test；修改 `wasm/` 或 `src/wasm.rs` 时再加 WASM
 目标检查。仓库声明的 MSRV 是 Rust 1.85.0；CI 也会验证该工具链。添加依赖前检查其 MSRV。
@@ -74,6 +83,8 @@ GitHub Actions 手动指定版本并批准 `release` environment；不要在本�
 - 修改 bug 时优先先写能复现的测试，再修复实现。
 - CLI 行为由 `tests/cli.rs` 通过真实子进程覆盖；修改命令参数、JSON 键或退出码时同步更新测试与
   README 的 CLI 约定，避免仅测内部函数而漏掉实际命令行。
+- `tests/time.rs` 覆盖 Windows ticks/epoch/越界语义；`tests/write_safety.rs` 覆盖安全替换和失败
+  清理；`tests/wasm_fixtures.rs` + `wasm/tests/contract.test.mjs` 覆盖 WASM JS 契约。
 - 交互菜单仅用于人类 TTY（无参数 TTY 或 `interactive`）；普通带参数命令与 `--json` 永不提示，
   非 TTY 的 `interactive` 必须快速失败。不要给普通子命令增加确认/等待输入，避免阻塞 Agent。
 
