@@ -1,6 +1,9 @@
 use jiff::Timestamp;
-use std::io::{BufWriter, Write};
-use std::path::Path;
+use std::ffi::OsString;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::entity::collection::collection::Collection;
 use crate::entity::collection::collectiondb::CollectionDB;
@@ -20,45 +23,161 @@ use crate::io::read::*;
 use crate::{CHANGE_20140609, CHANGE_20191106, CHANGE_20250107};
 
 const DEFAULT_COMPRESSION_LEVEL: u32 = 5;
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn parent_directory(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+fn create_temp_file(path: &Path) -> io::Result<(PathBuf, File)> {
+    let file_name = path.file_name().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "destination path has no file name",
+        )
+    })?;
+    let parent = parent_directory(path);
+
+    loop {
+        let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let mut temp_name = OsString::from(".");
+        temp_name.push(file_name);
+        temp_name.push(format!(".{}.{}.tmp", std::process::id(), counter));
+        let temp_path = parent.join(temp_name);
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+        {
+            Ok(file) => return Ok((temp_path, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Write `bytes` to a same-directory temporary file and rename it over `path`.
+///
+/// The original file is only replaced after the temporary file has been fully
+/// written, flushed, synced, and optionally had its permissions copied. On any
+/// failure the temporary file is removed and the original path is untouched.
+fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let (temp_path, file) = create_temp_file(path)?;
+    let result = (|| -> io::Result<()> {
+        let mut writer = BufWriter::new(file);
+        writer.write_all(bytes)?;
+        writer.flush()?;
+        writer.get_ref().sync_all()?;
+
+        match fs::metadata(path) {
+            Ok(metadata) => fs::set_permissions(&temp_path, metadata.permissions())?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+
+        drop(writer);
+        fs::rename(&temp_path, path)
+    })();
+
+    if result.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    result
+}
 
 impl Replay {
+    /// Serialize the replay to a writer.
+    ///
+    /// This is the low-level streaming API and does not flush or close `out`.
+    /// Use [`Replay::save`] when replacing a file safely.
     pub fn to_writer<W: Write>(&self, mut out: W, compression_level: Option<u32>) -> Result<()> {
         self.wr_args(
             &mut out,
             Some(compression_level.unwrap_or(DEFAULT_COMPRESSION_LEVEL)),
         )
     }
+
+    /// Serialize and safely replace the file at `path`.
+    ///
+    /// The full payload is produced before touching the destination, written to
+    /// a same-directory temporary file, flushed, synced, and installed with a
+    /// rename. If serialization or the file operation fails, the existing file
+    /// at `path` is left untouched and the temporary file is removed.
     pub fn save<P: AsRef<Path>>(&self, path: P, compression_level: Option<u32>) -> Result<()> {
-        self.to_writer(
-            BufWriter::new(std::fs::File::create(path)?),
-            compression_level,
-        )
+        let mut bytes = Vec::new();
+        self.to_writer(&mut bytes, compression_level)?;
+        write_atomic(path.as_ref(), &bytes)?;
+        Ok(())
     }
 }
 impl ScoresDB {
+    /// Serialize the database to a writer.
+    ///
+    /// This is the low-level streaming API and does not flush or close `out`.
+    /// Use [`ScoresDB::save`] when replacing a file safely.
     pub fn to_writer<W: Write>(&self, mut out: W) -> Result<()> {
         self.wr(&mut out)
     }
+
+    /// Serialize and safely replace the file at `path`.
+    ///
+    /// The full payload is produced before touching the destination, written to
+    /// a same-directory temporary file, flushed, synced, and installed with a
+    /// rename. If serialization or the file operation fails, the existing file
+    /// at `path` is left untouched and the temporary file is removed.
     pub fn save<P: AsRef<Path>>(&self, path: P) -> Result<()> {
-        self.to_writer(BufWriter::new(std::fs::File::create(path)?))
+        let mut bytes = Vec::new();
+        self.to_writer(&mut bytes)?;
+        write_atomic(path.as_ref(), &bytes)?;
+        Ok(())
     }
 }
 
 impl CollectionDB {
+    /// Serialize the database to a writer.
+    ///
+    /// This is the low-level streaming API and does not flush or close `out`.
+    /// Use [`CollectionDB::to_file`] when replacing a file safely.
     pub fn to_writer<W: Write>(&self, mut out: W) -> Result<()> {
         self.wr(&mut out)
     }
+
+    /// Serialize and safely replace the file at `path`.
+    ///
+    /// The full payload is produced before touching the destination, written to
+    /// a same-directory temporary file, flushed, synced, and installed with a
+    /// rename. If serialization or the file operation fails, the existing file
+    /// at `path` is left untouched and the temporary file is removed.
     pub fn to_file<P: AsRef<Path>>(&self, path: P) -> Result<()> {
-        self.to_writer(BufWriter::new(std::fs::File::create(path)?))
+        let mut bytes = Vec::new();
+        self.to_writer(&mut bytes)?;
+        write_atomic(path.as_ref(), &bytes)?;
+        Ok(())
     }
 }
 
 impl OsuDB {
+    /// Serialize the database to a writer.
+    ///
+    /// This is the low-level streaming API and does not flush or close `out`.
+    /// Use [`OsuDB::save`] when replacing a file safely.
     pub fn to_writer<W: Write>(&self, mut out: W) -> Result<()> {
         self.wr(&mut out)
     }
+
+    /// Serialize and safely replace the file at `path`.
+    ///
+    /// The full payload is produced before touching the destination, written to
+    /// a same-directory temporary file, flushed, synced, and installed with a
+    /// rename. If serialization or the file operation fails, the existing file
+    /// at `path` is left untouched and the temporary file is removed.
     pub fn save<P: AsRef<Path>>(&self, path: P) -> Result<()> {
-        self.to_writer(BufWriter::new(std::fs::File::create(path)?))
+        let mut bytes = Vec::new();
+        self.to_writer(&mut bytes)?;
+        write_atomic(path.as_ref(), &bytes)?;
+        Ok(())
     }
 }
 

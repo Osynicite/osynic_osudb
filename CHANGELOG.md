@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## [0.1.8] - 2026-12-19
 
 ### Changed
 
@@ -8,6 +8,20 @@
   `chrono` 依赖。`windows_ticks_to_datetime` / `datetime` 现在使用 `Timestamp`，ticks 超出
   jiff 可表示范围时返回错误，不再回绕；写入保持 100ns 精度，year 1 之前仍夹到 0。
   WASM/JSON 时间序列化仍为 RFC 3339 字符串。
+- `OsuDB::save`、`ScoresDB::save`、`CollectionDB::to_file` 和 `Replay::save` 改为安全写入：
+  完整序列化后写入同目录临时文件，显式 flush + sync，再替换目标；失败保留原文件并清理临时文件。
+  `to_writer` 仍是低层流式接口，不负责 flush/close。
+
+### Fixed
+
+- 修复 WASM `toObject()` 将 `Option::None` 序列化为 `undefined` 的问题；现在输出真正的 `null`，
+  与生成的 TypeScript 声明及文档一致（可空时间仍是 `string | null`）。
+
+### Added
+
+- 增加 Windows CI、WASM Node 契约测试 CI、rustdoc `-D warnings` 门禁和 docs.rs all-features 元数据；
+  新增 `MIGRATION.md`（0.1.7 → 0.1.8），并配置 cargo / GitHub Actions / wasm 示例 npm 的每周
+  Dependabot 分组更新。
 
 ## [0.1.7] - 2026-12-19
 
