@@ -38,7 +38,7 @@ jobs:
       npm_exists: ${{ steps.status.outputs.npm_exists }}
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.release_commit || github.sha }}
           fetch-depth: 0
@@ -135,7 +135,7 @@ jobs:
       id-token: write
     steps:
       - name: Checkout sources
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.release_commit || github.sha }}
           fetch-depth: 0
@@ -207,7 +207,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout sources and tags
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.release_commit || github.sha }}
           fetch-depth: 0
